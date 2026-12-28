@@ -1,0 +1,32 @@
+{
+  "ativos": [
+    {"ticker": "EXMP3", "nome": "Empresa Exemplo S.A.", "classe": "Ação"},
+    {"ticker": "DEMO11", "nome": "Demo Fundo de Índice", "classe": "ETF"},
+    {"ticker": "FICT11", "nome": "Fictício Logística FII", "classe": "Fundo imobiliário"}
+  ],
+  "operacoes": [
+    {"data": "2026-01-05", "ticker": "EXMP3", "tipo": "compra", "quantidade": 20, "precoUnitario": 30.0},
+    {"data": "2026-01-05", "ticker": "DEMO11", "tipo": "compra", "quantidade": 8, "precoUnitario": 100.0},
+    {"data": "2026-01-05", "ticker": "FICT11", "tipo": "compra", "quantidade": 6, "precoUnitario": 95.0}
+  ],
+  "proventos": [
+    {"data": "2026-01-15", "ticker": "FICT11", "tipo": "Rendimento", "valor": 4.8}
+  ],
+  "fechamentos": [
+    {"data": "2026-01-06", "ibovespaPct": -0.28, "cotacoes": [{"ticker": "EXMP3", "preco": 29.94, "precoAnterior": 30.0}, {"ticker": "DEMO11", "preco": 100.71, "precoAnterior": 100.0}, {"ticker": "FICT11", "preco": 94.84, "precoAnterior": 95.0}]},
+    {"data": "2026-01-07", "ibovespaPct": 0.38, "cotacoes": [{"ticker": "EXMP3", "preco": 29.64, "precoAnterior": 29.94}, {"ticker": "DEMO11", "preco": 100.55, "precoAnterior": 100.71}, {"ticker": "FICT11", "preco": 96.2, "precoAnterior": 94.84}]},
+    {"data": "2026-01-08", "ibovespaPct": 0.17, "cotacoes": [{"ticker": "EXMP3", "preco": 30.04, "precoAnterior": 29.64}, {"ticker": "DEMO11", "preco": 100.95, "precoAnterior": 100.55}, {"ticker": "FICT11", "preco": 96.75, "precoAnterior": 96.2}]},
+    {"data": "2026-01-09", "ibovespaPct": 0.45, "cotacoes": [{"ticker": "EXMP3", "preco": 29.47, "precoAnterior": 30.04}, {"ticker": "DEMO11", "preco": 102.09, "precoAnterior": 100.95}, {"ticker": "FICT11", "preco": 97.43, "precoAnterior": 96.75}]},
+    {"data": "2026-01-12", "ibovespaPct": -0.42, "cotacoes": [{"ticker": "EXMP3", "preco": 28.9, "precoAnterior": 29.47}, {"ticker": "DEMO11", "preco": 100.06, "precoAnterior": 102.09}, {"ticker": "FICT11", "preco": 96.49, "precoAnterior": 97.43}]},
+    {"data": "2026-01-13", "ibovespaPct": -0.58, "cotacoes": [{"ticker": "EXMP3", "preco": 29.03, "precoAnterior": 28.9}, {"ticker": "DEMO11", "preco": 100.1, "precoAnterior": 100.06}, {"ticker": "FICT11", "preco": 97.19, "precoAnterior": 96.49}]},
+    {"data": "2026-01-14", "ibovespaPct": 1.55, "cotacoes": [{"ticker": "EXMP3", "preco": 29.17, "precoAnterior": 29.03}, {"ticker": "DEMO11", "preco": 100.67, "precoAnterior": 100.1}, {"ticker": "FICT11", "preco": 96.52, "precoAnterior": 97.19}]},
+    {"data": "2026-01-15", "ibovespaPct": -0.67, "cotacoes": [{"ticker": "EXMP3", "preco": 29.39, "precoAnterior": 29.17}, {"ticker": "DEMO11", "preco": 102.22, "precoAnterior": 100.67}, {"ticker": "FICT11", "preco": 95.9, "precoAnterior": 96.52}]},
+    {"data": "2026-01-16", "ibovespaPct": 0.22, "cotacoes": [{"ticker": "EXMP3", "preco": 29.3, "precoAnterior": 29.39}, {"ticker": "DEMO11", "preco": 102.19, "precoAnterior": 102.22}, {"ticker": "FICT11", "preco": 96.72, "precoAnterior": 95.9}]},
+    {"data": "2026-01-19", "ibovespaPct": 1.1, "cotacoes": [{"ticker": "EXMP3", "preco": 29.17, "precoAnterior": 29.3}, {"ticker": "DEMO11", "preco": 101.12, "precoAnterior": 102.19}, {"ticker": "FICT11", "preco": 96.21, "precoAnterior": 96.72}]},
+    {"data": "2026-01-20", "ibovespaPct": -1.34, "cotacoes": [{"ticker": "EXMP3", "preco": 28.92, "precoAnterior": 29.17}, {"ticker": "DEMO11", "preco": 101.52, "precoAnterior": 101.12}, {"ticker": "FICT11", "preco": 96.8, "precoAnterior": 96.21}]},
+    {"data": "2026-01-21", "ibovespaPct": -0.29, "cotacoes": [{"ticker": "EXMP3", "preco": 28.97, "precoAnterior": 28.92}, {"ticker": "DEMO11", "preco": 103.21, "precoAnterior": 101.52}, {"ticker": "FICT11", "preco": 94.56, "precoAnterior": 96.8}], "resumo": {"destaques": [{"titulo": "Dados fictícios", "texto": "Esta carteira é um exemplo. Os ativos e os preços não existem."}]}}
+  ],
+  "metas": [
+    {"nome": "Meta de exemplo", "valorAlvo": 5000}
+  ]
+}

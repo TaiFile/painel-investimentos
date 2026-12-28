@@ -1,0 +1,58 @@
+name: painel-investimentos
+
+services:
+  banco:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: painel
+      POSTGRES_USER: painel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Crie o .env a partir do .env.example}
+    volumes:
+      - dados-do-banco:/var/lib/postgresql/data
+    # Porta só neste computador, para rodar o backend fora do Docker ou abrir num cliente SQL.
+    ports: ["127.0.0.1:${PORTA_BANCO:-5433}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U painel -d painel"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    init: true
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://painel:${POSTGRES_PASSWORD}@banco:5432/painel
+      HOST: 0.0.0.0
+      SEED: ${SEED:-carteira.local.json}
+    # As seeds ficam fora da imagem, para seus dados não irem junto se ela for publicada.
+    volumes: ["./backend/seeds:/app/seeds:ro"]
+    depends_on:
+      banco: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3333/api/saude"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:${PORTA_PAINEL:-8080}:80"]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Confere se tudo subiu bem. Só leitura. Rode com: ./testar.sh smoke
+  smoke:
+    profiles: [smoke]
+    build: ./backend
+    command: ["node", "--test", "--test-reporter=./smoke/relatorio.mjs", "smoke/smoke.test.mjs"]
+    network_mode: service:frontend # vê o painel em http://localhost, como o seu navegador
+    environment:
+      DATABASE_URL: postgres://painel:${POSTGRES_PASSWORD}@banco:5432/painel
+    volumes: ["./smoke:/app/smoke:ro"]
+    depends_on: [frontend]
+
+volumes:
+  dados-do-banco:

@@ -1,0 +1,59 @@
+# Roda os testes a cada envio. Não faz deploy.
+# Usa os mesmos comandos do seu computador e só dados fictícios.
+name: Testes
+
+on:
+  push:
+  workflow_dispatch: # botão "Run workflow" na aba Actions
+
+permissions:
+  contents: read
+
+# Um envio novo no mesmo branch cancela o anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  seguranca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: ./.githooks/pre-commit
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Ações fixadas pelo commit: uma tag pode ser trocada depois, um commit não.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Ligar o painel e conferir
+        run: ./painel.command
+        env: { SEED: carteira.exemplo.json }
+      - name: Mostrar os registros
+        if: failure()
+        run: docker compose logs --tail 100
+
+  testes:
+    name: ${{ matrix.tipo }}
+    strategy:
+      fail-fast: false # uma falha não esconde as outras
+      matrix:
+        tipo: [unit, integracao, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: ./testar.sh ${{ matrix.tipo }}
+      - name: Guardar o relatório do e2e
+        if: failure() && matrix.tipo == 'e2e'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: relatorio-e2e
+          path: e2e/resultado
+          retention-days: 7
+          if-no-files-found: ignore

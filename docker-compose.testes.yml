@@ -1,0 +1,58 @@
+# Ambiente separado do seu painel: outro nome, outro banco, nenhuma porta aberta.
+# O banco fica na memória e some no fim. Use pelo ./testar.sh
+name: painel-investimentos-testes
+
+x-banco: &banco
+  DATABASE_URL: postgres://painel:teste@banco:5432/painel_teste
+
+services:
+  banco:
+    image: postgres:17-alpine
+    environment: { POSTGRES_DB: painel_teste, POSTGRES_USER: painel, POSTGRES_PASSWORD: teste }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U painel -d painel_teste"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  testes-backend:
+    build: { context: ./backend, target: testes }
+    environment: { <<: *banco }
+
+  testes-frontend:
+    build: { context: ./frontend, target: testes }
+
+  backend:
+    build: { context: ./backend, target: producao }
+    init: true
+    environment: { <<: *banco, HOST: 0.0.0.0 }
+    depends_on:
+      banco: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3333/api/saude"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  frontend:
+    build: { context: ./frontend, target: producao }
+    depends_on:
+      backend: { condition: service_healthy }
+
+  smoke:
+    build: { context: ./backend, target: producao }
+    command: ["node", "--test", "--test-reporter=./smoke/relatorio.mjs", "smoke/smoke.test.mjs"]
+    network_mode: service:frontend
+    environment: { <<: *banco }
+    volumes: ["./smoke:/app/smoke:ro"]
+    depends_on: [frontend]
+
+  e2e:
+    build: { context: ., dockerfile: e2e/Dockerfile }
+    network_mode: service:frontend
+    init: true
+    ipc: host # o Chromium precisa de memória compartilhada
+    environment: { <<: *banco, CI: "1" }
+    volumes: ["./e2e/resultado:/e2e/resultado"]
+    depends_on: [frontend]

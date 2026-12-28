@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+.env
+
+# Seus dados financeiros. Nunca versionar.
+backend/seeds/*.local.json
+*.xlsx
+!**/extrato-ficticio.xlsx
+*.dump

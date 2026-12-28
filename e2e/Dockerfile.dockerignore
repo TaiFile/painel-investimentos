@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env*
+e2e/resultado
+backend/seeds
+frontend
+dados

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Trava de segurança: impede que dados pessoais entrem no git. Roda antes de cada commit e no GitHub.
+# Confere o que está preparado para o commit, inclusive o que passou com "git add -f".
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+achados=''
+anotar() { achados="$achados  - $1"$'\n'; }
+
+# 1. Arquivos que nunca devem ir.
+proibidos='(^|/)\.env($|\.)|\.local\.|\.(xlsx?|csv|pdf|ofx|dump|bundle|zip|tgz|pem|key|p12)$|^dados/'
+permitidos='(^|/)\.env\.example$|(^|/)extrato-ficticio\.xlsx$'
+while IFS= read -r arquivo; do
+  [ -n "$arquivo" ] && anotar "$arquivo: este tipo de arquivo não pode ir"
+done <<< "$(git -c core.quotePath=false ls-files | grep -Ei "$proibidos" | grep -Ev "$permitidos")"
+
+# 2. Conteúdo de verdade dentro de outros arquivos: a senha do banco, os ativos e os preços da sua carteira.
+# Os valores ficam só no seu computador, então no GitHub esta parte não tem o que procurar.
+# Recebe os valores como texto: num pipe, o bash perderia o que foi anotado.
+procurar() { # $1 = o que é; $2 = valores, um por linha
+  local valores onde
+  valores=$(sort -u <<< "$2" | grep .) || return 0
+  onde=$(git grep --cached -IlwF -e "$valores" -- . ':!*package-lock.json')
+  while IFS= read -r arquivo; do
+    [ -n "$arquivo" ] && anotar "$arquivo: contém $1"
+  done <<< "$onde"
+}
+if [ -f .env ]; then
+  procurar 'a senha do seu banco' "$(sed -n 's/^POSTGRES_PASSWORD=//p' .env | grep -vx 'troque-esta-senha')"
+fi
+for carteira in backend/seeds/*.local.json; do
+  [ -f "$carteira" ] || continue
+  procurar 'um ativo da sua carteira' "$(grep -oE '"[A-Z]{4}[0-9]{1,2}"' "$carteira" | tr -d '"')"
+  precos=$(grep -oE '[0-9]{2,}\.[0-9]{2}' "$carteira")
+  procurar 'um valor da sua carteira' "$precos"$'\n'"$(tr . , <<< "$precos")"
+done
+
+# 3. Chaves de acesso conhecidas.
+onde=$(git grep --cached -IlE 'gh[pousr]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{30}|sk-[A-Za-z0-9_-]{30}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY' -- .)
+while IFS= read -r arquivo; do
+  [ -n "$arquivo" ] && anotar "$arquivo: contém uma chave de acesso"
+done <<< "$onde"
+
+[ -z "$achados" ] && exit 0
+printf '\n❌ Parei: há dados que não podem ir para um repositório público.\n\n%s\n' "$achados"
+printf 'Para tirar um arquivo do commit, sem apagá-lo: git rm --cached ARQUIVO\n'
+printf 'Se for só um exemplo, troque por um valor inventado.\n\n'
+exit 1
