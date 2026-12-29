@@ -37,7 +37,9 @@ export const test = base.extend<{ bancoLimpo: void; mcp: Mcp }>({
 export { expect } from '@playwright/test'
 
 export async function importarExtrato(page: Page) {
+  const pronta = page.waitForResponse(r => r.url().endsWith('/api/importacao-b3') && r.ok())
   await page.getByLabel('Importar extrato da B3').setInputFiles(EXTRATO)
+  await pronta
 }
 export async function registrar(page: Page, o: { tipo?: 'Compra' | 'Venda'; ativo: string; data: string; quantidade: string; preco: string }) {
   await page.getByRole('button', { name: 'Registrar operação' }).click()

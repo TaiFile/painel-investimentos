@@ -4,7 +4,19 @@ Acompanha uma carteira de bolsa: evolução, comparação com o Ibovespa, preço
 
 ## Rodar
 
-Instale o [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) e dê **dois cliques em `painel.command`** (ou rode `./painel.command`). Ele abre o Docker, cria o `.env` com uma senha se faltar, sobe o painel, confere cada parte e abre a página.
+Instale o Docker de um destes jeitos:
+
+- **Só pelo Terminal, com [Colima](https://github.com/abiosoft/colima):**
+  ```bash
+  brew install colima docker docker-compose docker-buildx
+  mkdir -p ~/.docker/cli-plugins
+  ln -sfn "$(brew --prefix)/opt/docker-compose/bin/docker-compose" ~/.docker/cli-plugins/docker-compose
+  ln -sfn "$(brew --prefix)/opt/docker-buildx/bin/docker-buildx" ~/.docker/cli-plugins/docker-buildx
+  colima start
+  ```
+- **Com janela:** [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/).
+
+Depois, dê **dois cliques em `painel.command`** (ou rode `./painel.command`). Ele liga o Docker, cria o `.env` com uma senha se faltar, sobe o painel, confere cada parte e abre a página.
 
 Sem o atalho: `docker compose up -d --build --wait && ./testar.sh smoke`.
 
@@ -32,20 +44,9 @@ Você também pode atualizar a carteira pela página, em **Movimentações > Imp
 
 ## Conectar ao Claude
 
-Com os containers no ar, adicione ao `claude_desktop_config.json` (Claude Desktop > Configurações > Desenvolvedor) e reabra o app:
+Com o painel ligado, dê **dois cliques em `conectar-claude.command`**. Ele inclui o painel na configuração do Claude Desktop, sem tirar o que já existe lá, e guarda uma cópia antes. Só precisa uma vez; depois, basta o painel estar ligado.
 
-```json
-{
-  "mcpServers": {
-    "painel-investimentos": {
-      "command": "/usr/local/bin/docker",
-      "args": ["exec", "-i", "painel-investimentos-backend-1", "node", "dist/mcp.js"]
-    }
-  }
-}
-```
-
-Se o caminho do Docker for outro, veja com `which docker`. No Claude Code: `claude mcp add painel -- docker exec -i painel-investimentos-backend-1 node dist/mcp.js`.
+No Claude Code: `claude mcp add painel -- docker exec -i painel-investimentos-backend-1 node dist/mcp.js`.
 
 Depois é só pedir: "registre o fechamento de hoje no meu painel" ou "comprei 2 PETR4 a R$ 30".
 
@@ -63,10 +64,12 @@ backend/src/
     importacao-b3/   leitura do extrato
     detalhe-ativo/   histórico de um ativo
     metas/           metas de valor da carteira
+    indices/         Selic, IPCA, Ibovespa, IBrX 100, bitcoin, dólar, S&P 500 e os seus ativos
+    noticias/        títulos sobre investimentos no Brasil e bitcoin
     seed/            carga inicial de um banco vazio
     ativos/          cadastro usado pelas outras fatias
   common/            validação, erros, HTTP e MCP
-  infrastructure/    conexão e migrações
+  infrastructure/    conexão, migrações e busca de dados na internet
   main.ts            API HTTP
   mcp.ts             servidor MCP
 backend/migrations/  estrutura do banco
@@ -86,6 +89,19 @@ frontend/src/
 ```
 
 Para trocar o visual por outro template, refaça só `presentation/`. As cores ficam no topo de `estilo.css`.
+
+## Dados da internet
+
+| O quê | Fonte | Atualiza a cada |
+|---|---|---|
+| Selic, CDI e IPCA | Banco Central (SGS) | 3 a 12 horas |
+| Ibovespa, IBrX 100 (pelo BRAX11), dólar, S&P 500 (pelo IVVB11) e seus ativos | Yahoo Finance, sem API oficial: pode mudar ou parar | 3 horas |
+| Bitcoin em reais | Mercado Bitcoin | 3 horas |
+| Notícias | RSS do InfoMoney, InvestNews e Livecoins | 20 minutos |
+
+A última resposta boa fica no Postgres. Se uma fonte cair, o painel mostra o que tem e avisa; o resto continua. Para trazer o gráfico dos seus ativos, o Yahoo recebe **só o código** deles, nunca quantidade nem valor.
+
+As regras de imposto da calculadora de renda fixa ficam em `frontend/src/domain/calculadoras.ts`, incluindo os 5% de LCI, LCA, CRI e CRA emitidas a partir de 2027 (Lei 15.588/2026).
 
 ## Segurança
 
@@ -111,17 +127,15 @@ No GitHub, `.github/workflows/testes.yml` roda tudo isso a cada envio, com a car
 
 ## Desenvolver
 
-Node 22.18 ou mais novo.
+Com Node 22.18 ou mais novo e o Docker aberto:
 
 ```bash
-docker compose up -d banco
-cd backend && npm install
-export DATABASE_URL=postgres://painel:SUA_SENHA@127.0.0.1:5433/painel
-npm run dev      # API na porta 3333
-npm test         # usa schemas temporários, não toca nos seus dados
-
-cd frontend && npm install && npm run dev   # http://localhost:5173
+./dev.sh
 ```
+
+Liga o banco, o back (porta 3333) e o front em http://localhost:5173, e atualiza a cada mudança no código. Usa um banco à parte, `painel_dev`, com a carteira fictícia: seus dados reais não são tocados. Ctrl+C desliga o back e o front.
+
+Os testes de cada parte também rodam sem Docker em volta: `cd frontend && npm test`. No backend, defina antes a `DATABASE_URL` de um Postgres.
 
 ## Antes de publicar na internet
 

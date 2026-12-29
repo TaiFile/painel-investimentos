@@ -5,5 +5,5 @@ const assinar = (f: () => void) => { addEventListener('hashchange', f); return (
 export function useRota() {
   const hash = useSyncExternalStore(assinar, () => location.hash)
   const [pagina = '', parametro = ''] = hash.replace(/^#\/?/, '').split('/')
-  return { pagina, parametro: /^[A-Z0-9]+$/.test(parametro) ? parametro : '' }
+  return { pagina, parametro: /^[A-Za-z0-9-]+$/.test(parametro) ? parametro : '' }
 }

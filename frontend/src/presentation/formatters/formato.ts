@@ -10,11 +10,24 @@ const sinal = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '')
 export const qtd = (n: number) => numero.format(n)
 export const preco = (n: number) => moeda.format(n)
 export const pct = (n: number, casas: 1 | 2 = 2) => `${sinal(n)}${(casas === 1 ? pct1 : pct2).format(Math.abs(n))}%`
+export const decimal = (n: number, casas: 0 | 1 | 2 = 2) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas })
+export const pontos = (n: number) => decimal(n, 0)
+export const pctEixo = (n: number) => `${sinal(Math.abs(n) < 1e-9 ? 0 : n)}${decimal(Math.abs(n), 1)}%`
+const inteiro = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+export const reaisInteiros = (n: number) => inteiro.format(n)
 export const parte = (n: number) => `${Math.round(n)}%`
 
 const comoData = (iso: string) => new Date(`${iso}T12:00:00`)
 export const dataLonga = (iso: string) => comoData(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 export const dataCurta = (iso: string) => comoData(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+export const mesAno = (iso: string) => comoData(iso).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' })
+export function haQuantoTempo(iso: string, agora = Date.now()) {
+  const min = Math.max(0, Math.floor((agora - Date.parse(iso)) / 60_000))
+  if (min < 60) return min < 2 ? 'agora há pouco' : `há ${min} minutos`
+  const h = Math.floor(min / 60)
+  if (h < 24) return h === 1 ? 'há 1 hora' : `há ${h} horas`
+  return h < 48 ? 'há 1 dia' : `há ${Math.floor(h / 24)} dias`
+}
 export const dataCheia = (iso: string) => comoData(iso).toLocaleDateString('pt-BR')
 
 /** Com os valores escondidos, somas em reais viram pontos. Preço de mercado e % continuam. */

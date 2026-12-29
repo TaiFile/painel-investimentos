@@ -97,3 +97,29 @@ export interface DetalheAtivo {
   operacoes: Operacao[]
   proventos: Provento[]
 }
+
+export type PeriodoIndices = '6m' | '1a' | '5a' | '10a'
+export interface Indice {
+  id: string
+  nome: string
+  detalhe: string
+  unidade: 'pontos' | 'reais' | 'pct'
+  grupo: 'mercado' | 'carteira'
+  atual: number | null
+  /** Dia do último dado. */
+  data: string
+  /** A fonte não respondeu agora; o dado é o último que chegou. */
+  antigo: boolean
+  /** Preenchido quando os dados começam depois do início do período. */
+  desde: string | null
+  variacaoPct: number
+  /** Rendimento em % desde o começo do período, um para cada data. */
+  valores: (number | null)[]
+}
+export interface Indices { periodo: PeriodoIndices; datas: string[]; indices: Indice[]; falhas: string[] }
+/** Em % ao ano. null quando a fonte não respondeu. */
+export interface Taxas { selic: number | null; cdi: number | null; ipca12m: number | null }
+
+export type TemaNoticia = 'brasil' | 'bitcoin'
+export interface Noticia { titulo: string; url: string; publicadaEm: string; fonte: string; tema: TemaNoticia }
+export interface Noticias { noticias: Noticia[]; falhas: string[] }

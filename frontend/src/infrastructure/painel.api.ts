@@ -1,6 +1,6 @@
 // Único arquivo que conhece os endereços do back.
 import type {
-  DetalheAtivo, Meta, NovaMeta, NovaOperacao, NovoProvento, Operacao, Painel, Provento, ResultadoImportacao,
+  DetalheAtivo, Indices, Meta, Noticias, NovaMeta, NovaOperacao, NovoProvento, Operacao, Painel, PeriodoIndices, Provento, ResultadoImportacao, Taxas,
 } from '../domain/modelos.ts'
 import { pedir } from './http.ts'
 
@@ -20,6 +20,9 @@ export const painelApi = {
   metas: () => pedir<Meta[]>('/metas'),
   criarMeta: (m: NovaMeta) => pedir<{ id: number }>('/metas', enviar(m)),
   excluirMeta: (id: number) => pedir<void>(`/metas/${id}`, { method: 'DELETE' }),
+  indices: (periodo: PeriodoIndices) => pedir<Indices>(`/indices?periodo=${periodo}`),
+  taxas: () => pedir<Taxas>('/taxas'),
+  noticias: () => pedir<Noticias>('/noticias'),
   importarB3: (arquivo: File) => pedir<ResultadoImportacao>('/importacao-b3', {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: arquivo,
   }),

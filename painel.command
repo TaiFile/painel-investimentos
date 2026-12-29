@@ -10,17 +10,21 @@ parar() { printf '\n❌ %s\n\n' "$1"; exit 1; }
 # Liga a trava que impede dados pessoais de entrarem no git.
 [ -d .git ] && git config core.hooksPath .githooks 2>/dev/null
 
-command -v docker >/dev/null || parar "Docker não encontrado. Instale o Docker Desktop: https://docs.docker.com/desktop/"
+command -v docker >/dev/null || parar "Docker não encontrado. Veja como instalar na seção Rodar do README.md"
 
 if ! docker info >/dev/null 2>&1; then
-  [ "$(uname)" = Darwin ] && open -a Docker 2>/dev/null
+  if command -v colima >/dev/null; then
+    colima start || parar "O Colima não ligou. O motivo está nas linhas acima."
+  elif [ "$(uname)" = Darwin ]; then
+    open -a Docker 2>/dev/null
+  fi
   printf 'Esperando o Docker abrir'
   for _ in $(seq 60); do
     docker info >/dev/null 2>&1 && break
     printf '.'; sleep 2
   done
   echo
-  docker info >/dev/null 2>&1 || parar "O Docker não abriu. Abra o Docker Desktop, espere ficar pronto e tente de novo."
+  docker info >/dev/null 2>&1 || parar "O Docker não ligou. Abra o Docker Desktop ou rode: colima start"
 fi
 
 if [ ! -f .env ]; then

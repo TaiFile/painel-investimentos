@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChartPie, ChevronLeft, ChevronRight, Coins, Eye, EyeOff, Layers, LayoutDashboard, Moon, Plus, Sun, Target } from 'lucide-react'
+import { ArrowLeftRight, Calculator, ChartPie, ChevronLeft, ChevronRight, Coins, Eye, EyeOff, Layers, LayoutDashboard, Moon, Newspaper, Plus, Sun, Target } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { dataLonga } from '../formatters/formato.ts'
 
@@ -9,6 +9,8 @@ export const PAGINAS = [
   { id: 'analise', nome: 'Análise', curto: 'Análise', Icone: ChartPie },
   { id: 'metas', nome: 'Metas', curto: 'Metas', Icone: Target },
   { id: 'movimentacoes', nome: 'Movimentações', curto: 'Extrato', Icone: ArrowLeftRight },
+  { id: 'noticias', nome: 'Notícias', curto: 'Notícias', Icone: Newspaper },
+  { id: 'ferramentas', nome: 'Ferramentas', curto: 'Cálculos', Icone: Calculator },
 ]
 
 interface Props {
@@ -22,6 +24,7 @@ interface Props {
   escuro: boolean
   alternarTema: () => void
   registrar: () => void
+  rodape: string
   children: ReactNode
 }
 
@@ -55,7 +58,7 @@ export function Moldura(p: Props) {
           </div>
         </header>
         <main>{p.children}</main>
-        <footer>Valores sem taxas nem impostos. Confira os preços na corretora antes de decidir. Este painel só informa, não recomenda.</footer>
+        <footer>{p.rodape} Este painel só informa, não recomenda.</footer>
       </div>
     </div>
   )

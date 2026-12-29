@@ -9,8 +9,10 @@ import { Moldura, PAGINAS } from './layout/Moldura.tsx'
 import { Analise } from './pages/Analise.tsx'
 import { Ativos } from './pages/Ativos.tsx'
 import { DetalheDoAtivo } from './pages/DetalheDoAtivo.tsx'
+import { Ferramentas } from './pages/Ferramentas.tsx'
 import { Metas } from './pages/Metas.tsx'
 import { Movimentacoes } from './pages/Movimentacoes.tsx'
+import { Noticias } from './pages/Noticias.tsx'
 import { Rendimentos } from './pages/Rendimentos.tsx'
 import { VisaoGeral } from './pages/VisaoGeral.tsx'
 
@@ -29,7 +31,11 @@ export function App() {
   }
   const { painel, operacoes, proventos, metas } = dados
 
+  // Estas não dependem da carteira nem do dia escolhido.
+  const semCarteira = atual.id === 'noticias' || atual.id === 'ferramentas'
   const conteudo = () => {
+    if (atual.id === 'noticias') return <Noticias />
+    if (atual.id === 'ferramentas') return <Ferramentas aberta={rota.parametro} />
     if (atual.id === 'metas') return <Metas metas={metas} valor={painel.valor} acoes={acoes} />
     if (atual.id === 'movimentacoes' && operacoes.length) return <Movimentacoes operacoes={operacoes} proventos={proventos} acoes={acoes} />
     if (atual.id === 'rendimentos' && operacoes.length) return <Rendimentos proventos={proventos} posicoes={painel.posicoes} acoes={acoes} />
@@ -54,10 +60,11 @@ export function App() {
 
   return (
     <ValoresEscondidos.Provider value={pref.escondido}>
-      <Moldura pagina={atual.id} titulo={atual.id === 'ativos' && rota.parametro ? rota.parametro : atual.nome} data={painel.data}
+      <Moldura pagina={atual.id} titulo={atual.id === 'ativos' && rota.parametro ? rota.parametro : atual.nome} data={semCarteira ? null : painel.data}
         anterior={diaAnterior ? () => verDia(diaAnterior) : undefined} proximo={proximoDia ? () => verDia(proximoDia) : undefined}
         escondido={pref.escondido} alternarValores={pref.alternarValores} escuro={pref.tema === 'escuro'} alternarTema={pref.alternarTema}
-        registrar={() => setFormulario(true)}>
+        registrar={() => setFormulario(true)}
+        rodape={semCarteira ? '' : 'Valores sem taxas nem impostos. Confira os preços na corretora antes de decidir.'}>
         {erro && <p className="aviso" role="alert">{erro}</p>}
         {conteudo()}
       </Moldura>

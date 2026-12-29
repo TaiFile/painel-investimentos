@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import type { Painel } from '../../domain/modelos.ts'
 import { PERIODOS, recortar, rentabilidade } from '../../domain/regras.ts'
-import { dataCheia, pct, useDinheiro } from '../formatters/formato.ts'
+import { dataCheia, pct, reaisInteiros, useDinheiro } from '../formatters/formato.ts'
 import { Abas } from './Abas.tsx'
 import { BarrasResultado } from './BarrasResultado.tsx'
 import { GraficoLinha } from './GraficoLinha.tsx'
 import { Variacao } from './Variacao.tsx'
-
-const inteiro = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
 export function CartaoPatrimonio({ painel: p }: { painel: Painel }) {
   const [modo, setModo] = useState<'valor' | 'rentabilidade'>('valor')
@@ -49,7 +47,7 @@ export function CartaoPatrimonio({ painel: p }: { painel: Painel }) {
           <Abas rotulo="Período" valor={dias} aoMudar={setDias} opcoes={PERIODOS.map(x => ({ nome: x.nome, valor: x.dias }))} />
         </div>
         {modo === 'valor'
-          ? <GraficoLinha datas={datas} descricao="Valor da carteira e total investido." eixo={n => (escondido ? '••••' : inteiro.format(n))}
+          ? <GraficoLinha datas={datas} descricao="Valor da carteira e total investido." eixo={n => (escondido ? '••••' : reaisInteiros(n))}
               series={[{ nome: 'Valor', valores: pontos.map(x => x.valor), tom: 'principal' }, { nome: 'Investido', valores: pontos.map(x => x.investido), tom: 'apoio' }]}
               ler={i => <>Em {dataCheia(datas[i])}: <b>{reais(pontos[i].valor)}</b>, com {reais(pontos[i].investido)} investidos.</>} />
           : <GraficoLinha datas={datas} descricao="Rentabilidade acumulada da carteira e do Ibovespa." eixo={n => pct(n, 1)}
