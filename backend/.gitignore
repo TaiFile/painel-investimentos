@@ -1,5 +1,7 @@
-node_modules/
-dist/
+target/
 .env
 seeds/*.local.json
+# Restos da versão antiga, em TypeScript.
+node_modules/
+dist/
 coverage/

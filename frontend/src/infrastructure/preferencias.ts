@@ -8,4 +8,6 @@ export const preferencias = {
   gravarEsconder: (v: boolean) => gravar('painel:esconder', v ? '1' : '0'),
   lerTema: (): Tema => (ler('painel:tema') === 'claro' ? 'claro' : 'escuro'),
   gravarTema: (t: Tema) => gravar('painel:tema', t),
+  lerDados: (chave: string): unknown => { try { return JSON.parse(ler(`painel:${chave}`) ?? 'null') } catch { return null } },
+  gravarDados: (chave: string, valor: unknown) => gravar(`painel:${chave}`, JSON.stringify(valor)),
 }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Meta, Operacao, Painel, Provento } from '../domain/modelos.ts'
+import type { Operacao, Painel, Provento } from '../domain/modelos.ts'
 import { painelApi } from '../infrastructure/painel.api.ts'
 
-interface Dados { painel: Painel; operacoes: Operacao[]; proventos: Provento[]; metas: Meta[] }
+interface Dados { painel: Painel; operacoes: Operacao[]; proventos: Provento[] }
 
 /** Carrega tudo que as páginas usam e recarrega depois de cada mudança. */
 export function usePainel() {
@@ -14,9 +14,9 @@ export function usePainel() {
 
   useEffect(() => {
     let atual = true
-    Promise.all([painelApi.painel(data), painelApi.operacoes(), painelApi.proventos(), painelApi.metas()])
-      .then(([painel, operacoes, proventos, metas]) => {
-        if (atual) { setDados({ painel, operacoes, proventos, metas }); setErro(null) }
+    Promise.all([painelApi.painel(data), painelApi.operacoes(), painelApi.proventos()])
+      .then(([painel, operacoes, proventos]) => {
+        if (atual) { setDados({ painel, operacoes, proventos }); setErro(null) }
       })
       .catch((e: Error) => { if (atual) setErro(e.message) })
     return () => { atual = false }
@@ -47,8 +47,6 @@ export function usePainel() {
       excluirOperacao: comRecarga(painelApi.excluirOperacao),
       registrarProvento: comRecarga(painelApi.registrarProvento),
       excluirProvento: comRecarga(painelApi.excluirProvento),
-      criarMeta: comRecarga(painelApi.criarMeta),
-      excluirMeta: comRecarga(painelApi.excluirMeta),
       importarB3: comRecarga(painelApi.importarB3),
     },
   }

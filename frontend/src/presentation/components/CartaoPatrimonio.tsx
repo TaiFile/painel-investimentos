@@ -3,7 +3,6 @@ import type { Painel } from '../../domain/modelos.ts'
 import { PERIODOS, recortar, rentabilidade } from '../../domain/regras.ts'
 import { dataCheia, pct, reaisInteiros, useDinheiro } from '../formatters/formato.ts'
 import { Abas } from './Abas.tsx'
-import { BarrasResultado } from './BarrasResultado.tsx'
 import { GraficoLinha } from './GraficoLinha.tsx'
 import { Variacao } from './Variacao.tsx'
 
@@ -27,20 +26,13 @@ export function CartaoPatrimonio({ painel: p }: { painel: Painel }) {
           )}
         </div>
         <dl className="fatos">
-          <div><dt>Investido</dt><dd>{reais(p.investido)}</dd></div>
-          <div><dt>Desde as compras</dt><dd><Variacao n={p.resultado}>{comSinal(p.resultado)}</Variacao> <span className="suave">({pct(p.resultadoPct, 1)})</span></dd></div>
-          <div><dt>Rendimentos</dt><dd>{reais(p.proventos)}</dd></div>
-          <div><dt>Lucro em vendas</dt><dd>{comSinal(p.lucroRealizado)}</dd></div>
+          <div><dt>Você investiu</dt><dd>{reais(p.investido)}</dd></div>
         </dl>
       </div>
       {p.semPrecoDoDia.length > 0 && <p className="aviso">Sem preço deste dia para {p.semPrecoDoDia.join(', ')}. A variação do dia não inclui {p.semPrecoDoDia.length > 1 ? 'esses ativos' : 'esse ativo'}.</p>}
 
       {datas.length < 2 ? (
-        <div className="espera">
-          <h3>Resultado de cada ativo desde a compra</h3>
-          <BarrasResultado posicoes={p.posicoes} />
-          <p className="suave">O gráfico de evolução entra aqui quando houver dois dias gravados.</p>
-        </div>
+        <p className="suave">O gráfico de evolução entra aqui quando houver dois dias gravados.</p>
       ) : <>
         <div className="controles">
           <Abas rotulo="O que mostrar" valor={modo} aoMudar={setModo} opcoes={[{ nome: 'Valor', valor: 'valor' }, { nome: 'Comparar com o Ibovespa', valor: 'rentabilidade' }]} />

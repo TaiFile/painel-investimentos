@@ -3,8 +3,9 @@ import { expect, test } from '../apoio/painel.ts'
 // As fontes da internet são simuladas: o teste não pode falhar porque um site saiu do ar.
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/taxas', r => r.fulfill({ json: { selic: 13.75, cdi: 13.65, ipca12m: 4.5 } }))
+  await page.route('**/api/focus', r => r.fulfill({ json: { data: '2026-01-02', antigo: false, selic: [{ ano: 2090, valor: 13.75 }], ipca: [{ ano: 2090, valor: 4 }] } }))
   await page.route('**/api/noticias', r => r.fulfill({ json: { falhas: [], noticias: [
-    { titulo: 'Bitcoin de exemplo', url: 'https://livecoins.com.br/exemplo/', publicadaEm: new Date().toISOString(), fonte: 'Livecoins', tema: 'bitcoin' },
+    { titulo: 'Bitcoin de exemplo', url: 'https://livecoins.com.br/exemplo/', publicadaEm: new Date().toISOString(), fonte: 'Livecoins', tema: 'bitcoin', ativos: [] },
   ] } }))
   await page.route('**/api/indices*', r => {
     const indice = { detalhe: '', unidade: 'reais', grupo: 'mercado', atual: 10, data: '2026-01-06', antigo: false, desde: null, variacaoPct: 5, valores: [0, 8, 5] }
@@ -24,6 +25,14 @@ test('compara renda fixa: trocar o imposto da LCI muda quem ganha', async ({ pag
   await expect(primeiro).toContainText('LCI ou LCA')
   await lci.getByLabel('Imposto de renda').selectOption('cinco')
   await expect(primeiro).toContainText('CDB')
+  await expect(page.getByText('Imposto de 5%')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Por que CDB rende mais' })).toBeVisible()
+  await page.getByRole('button', { name: 'Diferença' }).click()
+  await expect(page.getByText('LCI ou LCA −R$')).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Cenários' }).getByRole('row')).toHaveCount(4)
+  // O que foi digitado continua depois de recarregar.
+  await page.reload()
+  await expect(lci.getByRole('textbox', { name: /^Taxa/ })).toHaveValue('96')
   await expect(page.getByText('Imposto de 5%')).toBeVisible()
 })
 

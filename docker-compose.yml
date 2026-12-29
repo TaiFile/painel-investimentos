@@ -1,5 +1,10 @@
 name: painel-investimentos
 
+x-banco: &banco
+  SPRING_DATASOURCE_URL: jdbc:postgresql://banco:5432/painel
+  SPRING_DATASOURCE_USERNAME: painel
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+
 services:
   banco:
     image: postgres:17-alpine
@@ -23,7 +28,7 @@ services:
     init: true
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://painel:${POSTGRES_PASSWORD}@banco:5432/painel
+      <<: *banco
       HOST: 0.0.0.0
       SEED: ${SEED:-carteira.local.json}
     # As seeds ficam fora da imagem, para seus dados não irem junto se ela for publicada.
@@ -46,12 +51,12 @@ services:
   # Confere se tudo subiu bem. Só leitura. Rode com: ./testar.sh smoke
   smoke:
     profiles: [smoke]
-    build: ./backend
-    command: ["node", "--test", "--test-reporter=./smoke/relatorio.mjs", "smoke/smoke.test.mjs"]
+    build:
+      context: ./smoke
+      additional_contexts: { backend: "service:backend" }
     network_mode: service:frontend # vê o painel em http://localhost, como o seu navegador
-    environment:
-      DATABASE_URL: postgres://painel:${POSTGRES_PASSWORD}@banco:5432/painel
-    volumes: ["./smoke:/app/smoke:ro"]
+    environment: { <<: *banco }
+    volumes: ["./smoke:/smoke:ro"]
     depends_on: [frontend]
 
 volumes:

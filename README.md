@@ -1,6 +1,6 @@
 # Painel de investimentos
 
-Acompanha uma carteira de bolsa: evolução, comparação com o Ibovespa, preço médio, rendimentos, metas e um resumo do dia em linguagem simples. O Claude lê e atualiza os dados por MCP. **Não executa ordens e não recomenda investimentos.**
+Acompanha uma carteira de bolsa: evolução, comparação com o Ibovespa, preço médio, rendimentos, notícias e um resumo do dia em linguagem simples. O Claude lê e atualiza os dados por MCP. **Não executa ordens e não recomenda investimentos.**
 
 ## Rodar
 
@@ -44,39 +44,43 @@ Você também pode atualizar a carteira pela página, em **Movimentações > Imp
 
 ## Conectar ao Claude
 
-Com o painel ligado, dê **dois cliques em `conectar-claude.command`**. Ele inclui o painel na configuração do Claude Desktop, sem tirar o que já existe lá, e guarda uma cópia antes. Só precisa uma vez; depois, basta o painel estar ligado.
+Com o painel ligado, dê **dois cliques em `conectar-claude.command`**. Ele inclui o painel na configuração do Claude Desktop, sem tirar o que já existe lá, e guarda uma cópia antes. Só precisa uma vez; depois, basta o painel estar ligado. Se você conectou quando o backend era em TypeScript, abra o arquivo de novo: o comando mudou.
 
-No Claude Code: `claude mcp add painel -- docker exec -i painel-investimentos-backend-1 node dist/mcp.js`.
+No Claude Code: `claude mcp add painel -- docker exec -i painel-investimentos-backend-1 /app/mcp`.
 
 Depois é só pedir: "registre o fechamento de hoje no meu painel" ou "comprei 2 PETR4 a R$ 30".
 
 ## Arquitetura
 
-**Backend** (TypeScript, Express, Postgres): vertical slices. Cada pasta em `features/` tem tudo daquela funcionalidade.
+**Backend** (Kotlin, Spring Boot, Postgres): vertical slices. Cada pasta em `features/` tem tudo daquela funcionalidade.
 
 ```
-backend/src/
+backend/src/main/kotlin/painel/
   features/
     carteira/        painel, preço médio, histórico
     operacoes/       compras e vendas
     proventos/       rendimentos e dividendos
     fechamentos/     preços e resumo do dia
-    importacao-b3/   leitura do extrato
-    detalhe-ativo/   histórico de um ativo
-    metas/           metas de valor da carteira
+    comparacao/      o mesmo dinheiro no CDI e no Ibovespa
+    meudia/          resumo do dia e pontos de atenção
+    importacaob3/    leitura do extrato
+    detalheativo/    histórico de um ativo
     indices/         Selic, IPCA, Ibovespa, IBrX 100, bitcoin, dólar, S&P 500 e os seus ativos
-    noticias/        títulos sobre investimentos no Brasil e bitcoin
+    focus/           projeções de Selic e IPCA do Relatório Focus
+    noticias/        títulos sobre investimentos no Brasil, bitcoin e os seus ativos
     seed/            carga inicial de um banco vazio
     ativos/          cadastro usado pelas outras fatias
-  common/            validação, erros, HTTP e MCP
-  infrastructure/    conexão, migrações e busca de dados na internet
-  main.ts            API HTTP
-  mcp.ts             servidor MCP
-backend/migrations/  estrutura do banco
-backend/seeds/       dados iniciais
+  common/            validação, erros e HTTP
+  infrastructure/    transações, migrações e busca de dados na internet
+  mcp/               servidor MCP, usado pelo Claude
+  Painel.kt          início de tudo
+backend/src/main/resources/db/migration/   estrutura do banco (Flyway)
+backend/seeds/                             dados iniciais
 ```
 
-Em cada fatia: `*.schema.ts` valida, `*.service.ts` tem a regra, `*.routes.ts` expõe em HTTP e `*.tools.ts` expõe ao Claude.
+Em cada fatia: `*Controller` expõe em HTTP, `*Service` tem a regra, `*Repository` fala com o banco e `*Ferramentas` expõe ao Claude. As fatias pequenas ficam num arquivo só.
+
+O banco criado pela versão antiga, em TypeScript, é reconhecido e continua igual. A tabela `metas` ficou nele sem uso.
 
 **Frontend** (React, Vite): camadas por responsabilidade.
 
@@ -94,14 +98,19 @@ Para trocar o visual por outro template, refaça só `presentation/`. As cores f
 
 | O quê | Fonte | Atualiza a cada |
 |---|---|---|
-| Selic, CDI e IPCA | Banco Central (SGS) | 3 a 12 horas |
+| Selic, CDI e IPCA | Banco Central (SGS) | 3 a 6 horas; Selic e CDI também toda vez que o backend liga |
+| Projeções de Selic e IPCA | Relatório Focus, pela API de Expectativas do Banco Central | toda vez que o backend liga e a cada 6 horas |
 | Ibovespa, IBrX 100 (pelo BRAX11), dólar, S&P 500 (pelo IVVB11) e seus ativos | Yahoo Finance, sem API oficial: pode mudar ou parar | 3 horas |
 | Bitcoin em reais | Mercado Bitcoin | 3 horas |
 | Notícias | RSS do InfoMoney, InvestNews e Livecoins | 20 minutos |
 
 A última resposta boa fica no Postgres. Se uma fonte cair, o painel mostra o que tem e avisa; o resto continua. Para trazer o gráfico dos seus ativos, o Yahoo recebe **só o código** deles, nunca quantidade nem valor.
 
+Na renda fixa, o CDI segue mês a mês o caminho da Selic projetado no Focus (`frontend/src/domain/projecao.ts`). Prós, contras e cenários saem de `analise-renda-fixa.ts` e `presentation/textos/renda-fixa.ts`.
+
 As regras de imposto da calculadora de renda fixa ficam em `frontend/src/domain/calculadoras.ts`, incluindo os 5% de LCI, LCA, CRI e CRA emitidas a partir de 2027 (Lei 15.588/2026).
+
+Os **pontos de atenção** da página de notícias são contas sobre os preços: 10% de variação em um mês, 20% abaixo da máxima de 12 meses ou 40% da carteira em um ativo. As regras ficam em `features/meudia/MeuDia.kt`. O painel não diz o que comprar ou vender.
 
 ## Segurança
 
@@ -111,7 +120,7 @@ As regras de imposto da calculadora de renda fixa ficam em `frontend/src/domain/
 
 ## Testes
 
-Rodam no Docker, sem precisar de Node, em um banco à parte que some no fim.
+Rodam no Docker, sem precisar de Java nem de Node, em um banco à parte que some no fim.
 
 | Comando | O que confere |
 |---|---|
@@ -127,7 +136,7 @@ No GitHub, `.github/workflows/testes.yml` roda tudo isso a cada envio, com a car
 
 ## Desenvolver
 
-Com Node 22.18 ou mais novo e o Docker aberto:
+Com Java 21, Maven, Node 22 ou mais novo (`brew install openjdk@21 maven node`) e o Docker aberto:
 
 ```bash
 ./dev.sh
@@ -135,11 +144,11 @@ Com Node 22.18 ou mais novo e o Docker aberto:
 
 Liga o banco, o back (porta 3333) e o front em http://localhost:5173, e atualiza a cada mudança no código. Usa um banco à parte, `painel_dev`, com a carteira fictícia: seus dados reais não são tocados. Ctrl+C desliga o back e o front.
 
-Os testes de cada parte também rodam sem Docker em volta: `cd frontend && npm test`. No backend, defina antes a `DATABASE_URL` de um Postgres.
+Os testes que não usam banco também rodam sem Docker: `cd frontend && npm test` e `cd backend && mvn test -DexcludedGroups=integracao`.
 
 ## Antes de publicar na internet
 
-- Criar login. Hoje a API só aceita acesso deste computador (`common/http.ts`).
+- Criar login. Hoje a API só aceita acesso deste computador (`common/Http.kt`).
 - Expor o MCP por HTTP com autenticação, para as tarefas agendadas do Claude alcançarem o painel.
 - Usar HTTPS e backup automático do banco.
 

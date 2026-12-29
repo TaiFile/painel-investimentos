@@ -1,0 +1,10 @@
+# Usado só pelo servidor MCP: abre rápido e deixa migrações e seed para a API.
+painel.atualizar-ao-ligar: false
+spring:
+  main:
+    web-application-type: none
+    lazy-initialization: true
+  flyway.enabled: false
+  datasource.hikari:
+    maximum-pool-size: 2
+    minimum-idle: 0

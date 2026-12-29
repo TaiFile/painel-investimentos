@@ -7,20 +7,18 @@ test.beforeEach(async ({ page, mcp }) => {
   await page.reload()
 })
 
-test('meta mostra quanto falta para o valor da carteira', async ({ page }) => {
-  await page.getByRole('link', { name: 'Metas' }).click()
-  await page.getByRole('button', { name: 'Criar meta' }).click()
-  const d = page.getByRole('dialog')
-  await d.getByLabel('Nome').fill('Primeiros 2 mil')
-  await d.getByLabel('Valor da carteira').fill('2.000')
-  await d.getByRole('button', { name: 'Criar meta' }).click()
-  await expect(page.getByRole('progressbar', { name: 'Primeiros 2 mil' })).toHaveAttribute('aria-valuenow', '55')
-  await expect(page.getByText('Faltam R$ 890,00.')).toBeVisible()
+test('a visão geral soma o ganho e aponta quem ajudou', async ({ page }) => {
+  // 15 × (36 − 35) no EXMP3, nada no FICT11 e R$ 5 de lucro na venda do extrato.
+  const cartao = (titulo: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: titulo }) })
+  await expect(cartao('Seu resultado de verdade')).toContainText('Valorização do que você tem+R$ 15,00')
+  await expect(cartao('Seu resultado de verdade')).toContainText('Vendas já feitas+R$ 5,00')
+  await expect(cartao('Quem ajudou e quem atrapalhou').getByRole('listitem').first()).toContainText('EXMP3')
+  await expect(cartao('Valeu a pena?')).toContainText('Sua carteira')
 })
 
 test('esconder valores vale em todas as páginas e continua após recarregar', async ({ page }) => {
   await page.getByRole('button', { name: 'Esconder valores' }).click()
-  for (const pagina of ['Visão geral', 'Ativos', 'Rendimentos', 'Movimentações']) {
+  for (const pagina of ['Visão geral', 'Ativos', 'Movimentações']) {
     await page.getByRole('link', { name: pagina }).click()
     await expect(page.getByRole('heading', { level: 1, name: pagina })).toBeVisible()
     await expect(page.getByRole('main')).toContainText('R$ ••••')
@@ -32,7 +30,7 @@ test('esconder valores vale em todas as páginas e continua após recarregar', a
 
 test('no celular, todas as páginas abrem pelo menu e nada passa da largura', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 })
-  for (const pagina of ['Visão geral', 'Ativos', 'Rendimentos', 'Análise', 'Metas', 'Movimentações']) {
+  for (const pagina of ['Visão geral', 'Ativos', 'Movimentações']) {
     await page.getByRole('link', { name: pagina }).click()
     await expect(page.getByRole('heading', { level: 1, name: pagina })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth), pagina).toBeLessThanOrEqual(375)

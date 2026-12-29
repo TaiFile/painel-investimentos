@@ -1,6 +1,6 @@
 // Único arquivo que conhece os endereços do back.
 import type {
-  DetalheAtivo, Indices, Meta, Noticias, NovaMeta, NovaOperacao, NovoProvento, Operacao, Painel, PeriodoIndices, Provento, ResultadoImportacao, Taxas,
+  Comparacao, DetalheAtivo, Focus, Indices, MeuDia, Noticias, NovaOperacao, NovoProvento, Operacao, Painel, PeriodoIndices, Provento, ResultadoImportacao, Taxas,
 } from '../domain/modelos.ts'
 import { pedir } from './http.ts'
 
@@ -17,11 +17,11 @@ export const painelApi = {
   registrarProvento: (p: NovoProvento) => pedir<{ id: number }>('/proventos', enviar(p)),
   excluirProvento: (id: number) => pedir<void>(`/proventos/${id}`, { method: 'DELETE' }),
   ativo: (ticker: string) => pedir<DetalheAtivo>(`/ativos/${encodeURIComponent(ticker)}`),
-  metas: () => pedir<Meta[]>('/metas'),
-  criarMeta: (m: NovaMeta) => pedir<{ id: number }>('/metas', enviar(m)),
-  excluirMeta: (id: number) => pedir<void>(`/metas/${id}`, { method: 'DELETE' }),
+  comparacao: (data: string) => pedir<{ comparacao: Comparacao | null }>(`/comparacao?data=${data}`),
+  meuDia: () => pedir<MeuDia>('/meu-dia'),
   indices: (periodo: PeriodoIndices) => pedir<Indices>(`/indices?periodo=${periodo}`),
   taxas: () => pedir<Taxas>('/taxas'),
+  focus: () => pedir<Focus | null>('/focus'),
   noticias: () => pedir<Noticias>('/noticias'),
   importarB3: (arquivo: File) => pedir<ResultadoImportacao>('/importacao-b3', {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: arquivo,

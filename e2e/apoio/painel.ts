@@ -8,12 +8,12 @@ export const EXTRATO = resolve(import.meta.dirname, 'extrato-ficticio.xlsx')
 type Mcp = (ferramenta: string, dados: Record<string, unknown>) => Promise<string>
 
 async function limparBanco() {
-  const url = process.env.DATABASE_URL ?? ''
+  const url = process.env.BANCO_DE_TESTE ?? ''
   // Trava: estes testes apagam tudo. Só rodam no banco feito para isso.
   if (!/\/painel_teste$/.test(url)) throw new Error('Os testes e2e só rodam no banco painel_teste.')
   const c = new pg.Client({ connectionString: url })
   await c.connect()
-  await c.query('TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, metas RESTART IDENTITY CASCADE')
+  await c.query('TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes RESTART IDENTITY CASCADE')
   await c.end()
 }
 
@@ -23,7 +23,7 @@ export const test = base.extend<{ bancoLimpo: void; mcp: Mcp }>({
   mcp: async ({}, usar) => {
     const cliente = new Client({ name: 'e2e', version: '1' })
     await cliente.connect(new StdioClientTransport({
-      command: process.execPath, args: [process.env.MCP_ARQUIVO ?? '/backend/dist/mcp.js'], env: process.env as Record<string, string>,
+      command: process.env.MCP ?? '/app/mcp', env: process.env as Record<string, string>,
     }))
     await usar(async (name, dados) => {
       const r = await cliente.callTool({ name, arguments: dados })

@@ -86,8 +86,20 @@ export interface ResultadoImportacao { novas: number; jaExistiam: number; ignora
 
 export interface NovoProvento { data: string; ticker: string; tipo: string; valor: number }
 
-export interface Meta { id: number; nome: string; valorAlvo: number; prazo: string | null }
-export type NovaMeta = { nome: string; valorAlvo: number; prazo?: string }
+/** Ganhos em reais, antes de impostos. null quando a fonte não respondeu. */
+export interface Comparacao { data: string; desde: string; carteira: number; cdi: number | null; ibovespa: number | null }
+
+export interface PontoDeAtencao { ticker: string; tipo: 'queda-no-mes' | 'alta-no-mes' | 'longe-da-maxima' | 'concentracao'; pct: number }
+export interface MeuDia {
+  data: string | null
+  variacao: number | null
+  variacaoPct: number | null
+  ibovespaPct: number | null
+  /** Do que mais mexeu, em reais, ao que menos mexeu. */
+  ativos: { ticker: string; variacaoPct: number; variacao: number }[]
+  pontos: PontoDeAtencao[]
+  semPreco: string[]
+}
 
 export interface DetalheAtivo {
   ticker: string
@@ -120,6 +132,10 @@ export interface Indices { periodo: PeriodoIndices; datas: string[]; indices: In
 /** Em % ao ano. null quando a fonte não respondeu. */
 export interface Taxas { selic: number | null; cdi: number | null; ipca12m: number | null }
 
+export interface ProjecaoAnual { ano: number; valor: number }
+/** Medianas do Relatório Focus, do Banco Central, para o fim de cada ano, em %. */
+export interface Focus { data: string; selic: ProjecaoAnual[]; ipca: ProjecaoAnual[]; antigo: boolean }
+
 export type TemaNoticia = 'brasil' | 'bitcoin'
-export interface Noticia { titulo: string; url: string; publicadaEm: string; fonte: string; tema: TemaNoticia }
+export interface Noticia { titulo: string; url: string; publicadaEm: string; fonte: string; tema: TemaNoticia; /** Ativos da carteira citados no título. */ ativos: string[] }
 export interface Noticias { noticias: Noticia[]; falhas: string[] }

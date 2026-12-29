@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { useTaxas } from '../../application/useMercado.ts'
+import { textoOuNada, useSalvo } from '../../application/useSalvo.ts'
 import { longoPrazo } from '../../domain/calculadoras.ts'
 import { hojeEmSaoPaulo, lerNumero } from '../../domain/regras.ts'
 import { decimal, preco, reaisInteiros } from '../formatters/formato.ts'
@@ -7,18 +7,19 @@ import { CampoNumero } from './CampoNumero.tsx'
 import { Cartao } from './Cartao.tsx'
 import { GraficoLinha } from './GraficoLinha.tsx'
 
+/** inflacao null: segue a inflação atual até a pessoa digitar outra. */
+interface Campos { inicial: string; aporte: string; taxa: string; anos: string; inflacao: string | null; corrigirAporte: boolean }
+const EXEMPLO: Campos = { inicial: '1.000', aporte: '300', taxa: '10', anos: '20', inflacao: null, corrigirAporte: false }
+const serve = (v: any) => [v.inicial, v.aporte, v.taxa, v.anos].every(x => typeof x === 'string') && textoOuNada(v.inflacao) && typeof v.corrigirAporte === 'boolean'
+
 const noAno = (n: number) => (n === 0 ? 'Hoje' : n === 1 ? 'Daqui a 1 ano' : `Daqui a ${n} anos`)
 
 export function CalculadoraLongoPrazo() {
   const taxas = useTaxas()
-  const [inicial, setInicial] = useState('1.000')
-  const [aporte, setAporte] = useState('300')
-  const [taxa, setTaxa] = useState('10')
-  const [anos, setAnos] = useState('20')
-  const [inflacaoDigitada, setInflacao] = useState<string | null>(null)
-  const [corrigirAporte, setCorrigir] = useState(false)
-  // Sugere a inflação atual até a pessoa digitar outra.
-  const inflacao = inflacaoDigitada ?? decimal(taxas?.ipca12m ?? 4)
+  const [campos, setCampos] = useSalvo('longo-prazo', EXEMPLO, serve)
+  const mudar = (m: Partial<Campos>) => setCampos(c => ({ ...c, ...m }))
+  const { inicial, aporte, taxa, anos, corrigirAporte } = campos
+  const inflacao = campos.inflacao ?? decimal(taxas?.ipca12m ?? 4)
 
   const n = { inicial: lerNumero(inicial), aporte: lerNumero(aporte), taxa: lerNumero(taxa), anos: lerNumero(anos), inflacao: lerNumero(inflacao) }
   const problema =
@@ -33,14 +34,14 @@ export function CalculadoraLongoPrazo() {
 
   return (
     <div className="grade-calculadora">
-      <Cartao titulo="Seu plano">
+      <Cartao titulo="Seu plano" acao={<button className="excluir" onClick={() => setCampos(EXEMPLO)}>Voltar ao exemplo</button>}>
         <div className="campos">
-          <CampoNumero rotulo="Valor inicial" valor={inicial} aoMudar={setInicial} sufixo="R$" />
-          <CampoNumero rotulo="Aporte por mês" valor={aporte} aoMudar={setAporte} sufixo="R$" />
-          <CampoNumero rotulo="Rentabilidade" valor={taxa} aoMudar={setTaxa} sufixo="% ao ano" />
-          <CampoNumero rotulo="Prazo" valor={anos} aoMudar={setAnos} sufixo="anos" />
-          <CampoNumero rotulo="Inflação" valor={inflacao} aoMudar={setInflacao} sufixo="% ao ano" />
-          <label className="marcar largo"><input type="checkbox" checked={corrigirAporte} onChange={e => setCorrigir(e.target.checked)} />Aumentar o aporte pela inflação todo ano</label>
+          <CampoNumero rotulo="Valor inicial" valor={inicial} aoMudar={v => mudar({ inicial: v })} sufixo="R$" />
+          <CampoNumero rotulo="Aporte por mês" valor={aporte} aoMudar={v => mudar({ aporte: v })} sufixo="R$" />
+          <CampoNumero rotulo="Rentabilidade" valor={taxa} aoMudar={v => mudar({ taxa: v })} sufixo="% ao ano" />
+          <CampoNumero rotulo="Prazo" valor={anos} aoMudar={v => mudar({ anos: v })} sufixo="anos" />
+          <CampoNumero rotulo="Inflação" valor={inflacao} aoMudar={v => mudar({ inflacao: v })} sufixo="% ao ano" />
+          <label className="marcar largo"><input type="checkbox" checked={corrigirAporte} onChange={e => mudar({ corrigirAporte: e.target.checked })} />Aumentar o aporte pela inflação todo ano</label>
         </div>
         {taxas?.selic != null && <p className="suave">Para comparar: a Selic hoje está em {decimal(taxas.selic)}% ao ano{taxas.ipca12m !== null && <> e a inflação dos últimos 12 meses foi de {decimal(taxas.ipca12m)}%</>}.</p>}
       </Cartao>

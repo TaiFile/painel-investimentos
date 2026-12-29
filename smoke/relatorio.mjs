@@ -5,7 +5,7 @@ const DICAS = {
   'Banco de dados conectado': 'O backend está no ar, mas não alcança o Postgres. Veja: docker compose logs banco',
   'Carteira carrega e as contas batem': 'O banco responde, mas a leitura falhou. Veja: docker compose logs backend',
   'Outros sites não leem sua carteira': 'A proteção de acesso falhou. Pare o painel até corrigir: docker compose stop',
-  'Claude consegue acessar (MCP)': 'A página funciona; o problema é só no servidor MCP (backend/src/mcp.ts).',
+  'Claude consegue acessar (MCP)': 'A página funciona; o problema é só no servidor MCP (pasta mcp do backend).',
 }
 
 export default async function* relatorio(eventos) {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { PontoHistorico } from '../../src/domain/modelos.ts'
-import { concentracao, dividirPorClasse, filtrarPosicoes, juntarLancamentos, lerNumero, proventosPorMes, recortar, rentabilidade } from '../../src/domain/regras.ts'
+import { concentracao, dividirPorClasse, extremos, filtrarPosicoes, juntarLancamentos, lerNumero, mesesDesde, proventosPorMes, recortar, rentabilidade } from '../../src/domain/regras.ts'
 import { painel, posicao } from '../apoio/exemplos.ts'
 
 test.each([
@@ -31,14 +31,21 @@ describe('recortar', () => {
 })
 
 describe('concentração', () => {
-  test('ativos iguais equivalem à própria quantidade', () => {
-    expect(concentracao([posicao({ valor: 50 }), posicao({ valor: 50 })])).toMatchObject({ pesoMaior: 0.5, equivalentes: 2, quantidade: 2 })
+  test('peso do maior ativo', () => {
+    expect(concentracao([posicao({ valor: 25 }), posicao({ ticker: 'MAIR3', valor: 75 })])).toMatchObject({ pesoMaior: 0.75, quantidade: 2, maior: { ticker: 'MAIR3' } })
   })
   test('ignora ativo sem preço e devolve nulo sem valor', () => {
     expect(concentracao([posicao({ valor: 100 }), posicao({ valor: null })])!.quantidade).toBe(1)
     expect(concentracao([posicao({ valor: null })])).toBeNull()
   })
 })
+
+test('extremos: os dois melhores e os dois piores, sem repetir', () => {
+  const l = [5, -9, 3, null, 1, -2].map((resultado, i) => posicao({ ticker: `A${i}`, resultado }))
+  expect(extremos(l).map(p => p.resultado)).toEqual([5, 3, -2, -9])
+  expect(extremos(l.slice(0, 3)).map(p => p.resultado)).toEqual([5, 3, -9])
+})
+test.each([['2026-12-01', 1], ['2026-11-30', 2], ['2025-12-31', 13], ['2027-01-01', 1]])('meses desde %s até dezembro: %i', (d, n) => { expect(mesesDesde(d, '2026-12-29')).toBe(n) })
 
 test('proventos por mês cobre 12 meses e atravessa o ano', () => {
   const p = (data: string, valor: number) => ({ id: 1, ticker: 'A', tipo: 'Rendimento', data, valor })

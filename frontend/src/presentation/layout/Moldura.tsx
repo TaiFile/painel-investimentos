@@ -1,13 +1,10 @@
-import { ArrowLeftRight, Calculator, ChartPie, ChevronLeft, ChevronRight, Coins, Eye, EyeOff, Layers, LayoutDashboard, Moon, Newspaper, Plus, Sun, Target } from 'lucide-react'
+import { ArrowLeftRight, Calculator, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, LayoutDashboard, Moon, Newspaper, Plus, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { dataLonga } from '../formatters/formato.ts'
 
 export const PAGINAS = [
   { id: '', nome: 'Visão geral', curto: 'Início', Icone: LayoutDashboard },
   { id: 'ativos', nome: 'Ativos', curto: 'Ativos', Icone: Layers },
-  { id: 'rendimentos', nome: 'Rendimentos', curto: 'Renda', Icone: Coins },
-  { id: 'analise', nome: 'Análise', curto: 'Análise', Icone: ChartPie },
-  { id: 'metas', nome: 'Metas', curto: 'Metas', Icone: Target },
   { id: 'movimentacoes', nome: 'Movimentações', curto: 'Extrato', Icone: ArrowLeftRight },
   { id: 'noticias', nome: 'Notícias', curto: 'Notícias', Icone: Newspaper },
   { id: 'ferramentas', nome: 'Ferramentas', curto: 'Cálculos', Icone: Calculator },

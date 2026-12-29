@@ -15,6 +15,8 @@ export const pontos = (n: number) => decimal(n, 0)
 export const pctEixo = (n: number) => `${sinal(Math.abs(n) < 1e-9 ? 0 : n)}${decimal(Math.abs(n), 1)}%`
 const inteiro = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 export const reaisInteiros = (n: number) => inteiro.format(n)
+export const precoComSinal = (n: number) => `${sinal(Math.round(n * 100))}${moeda.format(Math.abs(n))}`
+export const reaisComSinal = (n: number) => `${sinal(Math.round(n))}${inteiro.format(Math.abs(n))}`
 export const parte = (n: number) => `${Math.round(n)}%`
 
 const comoData = (iso: string) => new Date(`${iso}T12:00:00`)

@@ -35,14 +35,25 @@ export function rentabilidade(pontos: PontoHistorico[]) {
   })
 }
 
-/** Peso do maior ativo e a quantos ativos de mesmo tamanho a carteira equivale. */
+/** Quanto do dinheiro está no maior ativo. */
 export function concentracao(posicoes: Posicao[]) {
   const comValor = posicoes.filter(p => (p.valor ?? 0) > 0)
   const total = comValor.reduce((s, p) => s + p.valor!, 0)
   if (total === 0) return null
-  const pesos = comValor.map(p => p.valor! / total)
   const maior = comValor.reduce((m, p) => (p.valor! > m.valor! ? p : m))
-  return { maior, pesoMaior: maior.valor! / total, equivalentes: 1 / pesos.reduce((s, w) => s + w * w, 0), quantidade: comValor.length }
+  return { maior, pesoMaior: maior.valor! / total, quantidade: comValor.length }
+}
+
+/** Os dois que mais somaram e os dois que mais tiraram desde a compra, em reais. */
+export function extremos(posicoes: Posicao[]) {
+  const l = posicoes.filter(p => p.resultado !== null).sort((a, b) => b.resultado! - a.resultado!)
+  return l.length <= 4 ? l : [...l.slice(0, 2), ...l.slice(-2)]
+}
+
+/** Quantos meses do calendário, contando o primeiro e o atual. */
+export function mesesDesde(data: string, hoje: string) {
+  const [a, m] = data.split('-').map(Number), [ah, mh] = hoje.split('-').map(Number)
+  return Math.max(1, (ah - a) * 12 + mh - m + 1)
 }
 
 /** Totais dos últimos 12 meses, incluindo os meses sem nada. */

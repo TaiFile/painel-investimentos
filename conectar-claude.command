@@ -16,7 +16,9 @@ docker=$(command -v docker) || parar "Docker não encontrado. Abra primeiro o pa
 
 echo "Conferindo se o painel responde ao Claude..."
 pedido='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"conectar","version":"1"}}}'
-resposta=$(echo "$pedido" | docker exec -i "$backend" node dist/mcp.js 2>/dev/null)
+# O sleep deixa a conversa aberta até a resposta chegar; o read segue assim que ela chega.
+resposta=''
+read -r -t 30 resposta < <({ echo "$pedido"; sleep 30; } | docker exec -i "$backend" /app/mcp 2>/dev/null)
 [[ "$resposta" == *'"serverInfo"'* ]] || parar "O painel não respondeu. Rode ./testar.sh smoke para ver onde está o problema."
 
 # Aberto, o Claude pode regravar o arquivo por cima da mudança.
@@ -27,12 +29,7 @@ fi
 
 mkdir -p "$(dirname "$config")"
 [ -s "$config" ] || echo '{}' > "$config"
-novo=$(docker exec -i -e DOCKER="$docker" -e BACKEND="$backend" "$backend" node -e '
-  const c = JSON.parse(require("fs").readFileSync(0, "utf8"))
-  if (typeof c !== "object" || c === null || Array.isArray(c)) process.exit(1)
-  c.mcpServers = { ...c.mcpServers, "painel-investimentos": {
-    command: process.env.DOCKER, args: ["exec", "-i", process.env.BACKEND, "node", "dist/mcp.js"] } }
-  console.log(JSON.stringify(c, null, 2))' < "$config" 2>/dev/null) && [ -n "$novo" ] ||
+novo=$(docker exec -i "$backend" java -jar /app/painel.jar config-claude "$docker" "$backend" < "$config" 2>/dev/null) && [ -n "$novo" ] ||
   parar "Não entendi a configuração atual do Claude, então não mexi nela: $config"
 
 copia="$config.antes-do-painel"

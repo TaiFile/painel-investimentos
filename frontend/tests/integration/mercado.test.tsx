@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -20,16 +20,18 @@ const indices = (periodo = '1a'): Indices => ({
     indice({ id: 'FICT11', nome: 'FICT11', grupo: 'carteira', desde: periodo === '10a' ? '2021-05-01' : null }),
   ],
 })
+// Longe no tempo e constante, para o teste não depender do dia em que roda.
+const focus = { data: '2026-01-02', antigo: false, selic: [{ ano: 2090, valor: 13.75 }], ipca: [{ ano: 2090, valor: 4 }] }
 const servidor = setupServer(
   http.get(`${A}/painel`, () => HttpResponse.json(painel({ data: null, datas: [], posicoes: [], historico: [], resumo: null }))),
   http.get(`${A}/operacoes`, () => HttpResponse.json([])),
   http.get(`${A}/proventos`, () => HttpResponse.json([])),
-  http.get(`${A}/metas`, () => HttpResponse.json([])),
   http.get(`${A}/taxas`, () => HttpResponse.json({ selic: 13.75, cdi: 13.65, ipca12m: 4.5 })),
+  http.get(`${A}/focus`, () => HttpResponse.json(focus)),
   http.get(`${A}/indices`, ({ request }) => HttpResponse.json(indices(new URL(request.url).searchParams.get('periodo')!))),
   http.get(`${A}/noticias`, () => HttpResponse.json({ falhas: ['Livecoins'], noticias: [
-    { titulo: 'Ibovespa sobe', url: 'https://www.infomoney.com.br/a', publicadaEm: new Date(Date.now() - 2 * 3_600_000).toISOString(), fonte: 'InfoMoney', tema: 'brasil' },
-    { titulo: 'Bitcoin cai', url: 'https://livecoins.com.br/b', publicadaEm: new Date().toISOString(), fonte: 'Livecoins', tema: 'bitcoin' },
+    { titulo: 'Ibovespa sobe', url: 'https://www.infomoney.com.br/a', publicadaEm: new Date(Date.now() - 2 * 3_600_000).toISOString(), fonte: 'InfoMoney', tema: 'brasil', ativos: [] },
+    { titulo: 'Bitcoin cai', url: 'https://livecoins.com.br/b', publicadaEm: new Date().toISOString(), fonte: 'Livecoins', tema: 'bitcoin', ativos: ['FICT11'] },
   ] })),
 )
 beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }))
@@ -50,9 +52,41 @@ test('notícias: separa os assuntos, abre no site original e avisa quem não res
   expect(n).toHaveAttribute('rel', 'noopener noreferrer')
   expect(screen.getByText('há 2 horas')).toBeInTheDocument()
   expect(screen.getByText('Sem resposta agora de: Livecoins.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Meus ativos' })).not.toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Bitcoin' }))
   expect(screen.getByRole('link', { name: 'Bitcoin cai' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Ibovespa sobe' })).not.toBeInTheDocument()
+})
+
+const meuDia = {
+  data: '2026-01-06', variacao: 8.4, variacaoPct: 0.7, ibovespaPct: -0.4, semPreco: ['NOVO3'],
+  ativos: [{ ticker: 'EXMP3', variacaoPct: 1.5, variacao: 9.1 }, { ticker: 'FICT11', variacaoPct: -0.1, variacao: -0.7 }],
+  pontos: [{ ticker: 'EXMP3', tipo: 'concentracao', pct: 48.8 }, { ticker: 'FICT11', tipo: 'queda-no-mes', pct: -12.4 }],
+}
+test('notícias com carteira: resumo do dia, pontos de atenção e primeiro as dos meus ativos', async () => {
+  servidor.use(http.get(`${A}/painel`, () => HttpResponse.json(painel())), http.get(`${A}/meu-dia`, () => HttpResponse.json(meuDia)))
+  const u = await abrir('#/noticias')
+  const resumo = (await screen.findByRole('heading', { name: 'Resumo da sua carteira' })).closest('section')!
+  expect(limpo(resumo.textContent)).toContain('+R$ 8,40 (+0,70%)Quem mais ajudou foi EXMP3, com +R$ 9,10. Quem mais pesou foi FICT11, com −R$ 0,70. O Ibovespa caiu 0,4%.')
+  expect(resumo).toHaveTextContent('Sem preço deste dia: NOVO3.')
+  const pontos = screen.getByRole('heading', { name: 'Pontos de atenção' }).closest('section')!
+  expect(pontos).toHaveTextContent('É 49% da sua carteira. Se cair 10%, a carteira cai 4,9%.')
+  expect(pontos).toHaveTextContent('Caiu 12% em um mês.')
+  expect(pontos).toHaveTextContent('não recomendação')
+  expect(await screen.findByRole('button', { name: 'Meus ativos' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('link', { name: 'Bitcoin cai' }).closest('li')).toHaveTextContent('FICT11')
+  expect(screen.queryByRole('link', { name: 'Ibovespa sobe' })).not.toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Investimentos no Brasil' }))
+  expect(screen.getByRole('link', { name: 'Ibovespa sobe' })).toBeInTheDocument()
+})
+
+test('notícias com carteira: sem os preços, avisa e mostra as notícias assim mesmo', async () => {
+  servidor.use(http.get(`${A}/painel`, () => HttpResponse.json(painel())),
+    http.get(`${A}/meu-dia`, () => HttpResponse.json({ ...meuDia, data: null, variacao: null, ativos: [], pontos: [] })))
+  await abrir('#/noticias')
+  expect(await screen.findByText('Não consegui buscar os preços dos seus ativos agora.')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Pontos de atenção' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'Bitcoin cai' })).toBeInTheDocument()
 })
 
 test('longo prazo: recalcula ao digitar e explica o que está errado', async () => {
@@ -112,4 +146,104 @@ test('índices: erro na API oferece tentar de novo', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Algo falhou.')
   await u.click(screen.getByRole('button', { name: 'Tentar de novo' }))
   expect(await screen.findByRole('button', { name: /Selic/ })).toBeInTheDocument()
+})
+
+/** Fecha a página e abre de novo, como recarregar. */
+const reabrir = async (rota: string) => { cleanup(); return abrir(rota) }
+
+test('as calculadoras lembram o que foi digitado, e dá para voltar ao exemplo', async () => {
+  let u = await abrir('#/ferramentas/longo-prazo')
+  await trocar(u, screen.getByLabelText(/^Aporte por mês/), '750')
+  await u.click(screen.getByLabelText('Aumentar o aporte pela inflação todo ano'))
+  await u.click(screen.getByRole('link', { name: 'Renda fixa' }))
+  const nome = within(await screen.findByRole('group', { name: 'CDB' })).getByLabelText('Nome')
+  await trocar(u, nome, 'CDB do banco')
+  await u.click(screen.getByRole('button', { name: 'Tirar Tesouro IPCA+' }))
+  await u.click(screen.getByRole('link', { name: 'Longo prazo' }))
+  expect(await screen.findByLabelText(/^Aporte por mês/)).toHaveValue('750')
+
+  u = await reabrir('#/ferramentas/renda-fixa')
+  expect(screen.getByRole('group', { name: 'CDB do banco' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Tesouro IPCA+' })).not.toBeInTheDocument()
+  // O CDI não foi digitado, então continua acompanhando o de hoje.
+  await waitFor(() => expect(screen.getByLabelText(/^CDI esperado/)).toHaveValue('13,65'))
+  await u.click(screen.getByRole('button', { name: 'Voltar ao exemplo' }))
+  expect(screen.getByRole('group', { name: 'Tesouro IPCA+' })).toBeInTheDocument()
+
+  await reabrir('#/ferramentas/longo-prazo')
+  expect(screen.getByLabelText(/^Aporte por mês/)).toHaveValue('750')
+  expect(screen.getByLabelText('Aumentar o aporte pela inflação todo ano')).toBeChecked()
+})
+
+test('índices lembram o período e o que foi escolhido', async () => {
+  const u = await abrir('#/ferramentas/indices')
+  await u.click(await screen.findByRole('button', { name: /Ibovespa/ }))
+  await u.click(screen.getByRole('button', { name: '5 anos' }))
+  await reabrir('#/ferramentas/indices')
+  expect(await screen.findByRole('button', { name: /Ibovespa/ })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('button', { name: '5 anos' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test.each(['{quebrado', '{"valor":1}', '{"valor":"1","meses":"1","cdi":null,"ipca":null,"linhas":[{"id":1,"tipo":"outro"}]}', '[]', '"x"'])('dado gravado estragado (%s) não quebra a tela', async gravado => {
+  localStorage.setItem('painel:renda-fixa', gravado)
+  await abrir('#/ferramentas/renda-fixa')
+  expect(screen.getByRole('group', { name: 'CDB' })).toBeInTheDocument()
+})
+
+test('renda fixa: começa pelo Focus, troca para as taxas de hoje e respeita o que foi digitado', async () => {
+  const u = await abrir('#/ferramentas/renda-fixa')
+  const campo = (nome: RegExp) => screen.getByLabelText(nome)
+  await waitFor(() => expect(campo(/^IPCA esperado/)).toHaveValue('4'))
+  expect(screen.getByText(/pelo Relatório Focus, do Banco Central, com projeções até 02\/01\/2026/)).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Taxas de hoje' }))
+  expect(campo(/^IPCA esperado/)).toHaveValue('4,5')
+  await trocar(u, campo(/^CDI esperado/), '9')
+  expect(screen.getByText(/Usando o que você digitou/)).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Projeção do Focus' }))
+  expect(campo(/^CDI esperado/)).toHaveValue('13,65')
+  expect(campo(/^IPCA esperado/)).toHaveValue('4')
+})
+
+test('renda fixa: sem o Focus, usa as taxas de hoje e avisa', async () => {
+  servidor.use(http.get(`${A}/focus`, () => HttpResponse.json(null)))
+  await abrir('#/ferramentas/renda-fixa')
+  expect(await screen.findByText('Não consegui buscar o Focus agora. Usando as taxas de hoje.')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByLabelText(/^IPCA esperado/)).toHaveValue('4,5'))
+  expect(screen.queryByRole('button', { name: 'Projeção do Focus' })).not.toBeInTheDocument()
+})
+
+test('renda fixa: o que foi guardado antes de existir o Focus continua valendo', async () => {
+  localStorage.setItem('painel:renda-fixa', JSON.stringify({ valor: '5.000', meses: '12', cdi: null, ipca: null, linhas: [{ id: 1, nome: 'Meu CDB', tipo: 'cdi', taxa: '105', imposto: 'regressivo' }] }))
+  await abrir('#/ferramentas/renda-fixa')
+  expect(screen.getByRole('group', { name: 'Meu CDB' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByLabelText(/^IPCA esperado/)).toHaveValue('4'))
+})
+
+test('renda fixa: gráfico, prós e contras e cenários acompanham os investimentos', async () => {
+  const u = await abrir('#/ferramentas/renda-fixa')
+  expect(await screen.findByRole('heading', { name: 'Por que CDB rende mais' })).toBeInTheDocument()
+  const lci = within(screen.getByRole('region', { name: 'Prós e contras de LCI ou LCA' }))
+  expect(lci.getByText(/^Não paga IR: um CDB teria de pagar \d+% do CDI para empatar\.$/)).toBeInTheDocument()
+  expect(lci.getByText('Costuma ter um prazo mínimo sem poder resgatar.')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Prós e contras de Tesouro IPCA+' })).getByText('Quem garante o pagamento é o Tesouro Nacional.')).toBeInTheDocument()
+
+  const leitura = () => limpo(document.querySelector('.leitura-series')!.textContent)
+  expect(leitura()).toMatch(/^CDB R\$ 2\./)
+  await u.click(screen.getByRole('button', { name: 'Diferença' }))
+  expect(leitura()).toMatch(/^CDB R\$ 0,00LCI ou LCA −R\$/)
+
+  const linha = within(screen.getByRole('table', { name: 'Cenários' })).getByRole('row', { name: /^CDB/ })
+  expect(within(linha).getAllByRole('cell')).toHaveLength(4)
+  // Valor alto passa do que o FGC cobre.
+  await trocar(u, screen.getByLabelText(/^Valor aplicado/), '300.000')
+  expect(within(screen.getByRole('region', { name: 'Prós e contras de CDB' })).getByText(/Passa dos R\$ 250 mil/)).toBeInTheDocument()
+})
+
+test('renda fixa: com um investimento só, não compara com ninguém', async () => {
+  localStorage.setItem('painel:renda-fixa', JSON.stringify({ valor: '5.000', meses: '1', base: 'hoje', cdi: null, ipca: null, linhas: [{ id: 1, nome: 'Meu papel', tipo: 'prefixado', taxa: '10', imposto: 'isento' }] }))
+  await abrir('#/ferramentas/renda-fixa')
+  expect(await screen.findByRole('heading', { name: 'Resumo de Meu papel' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Diferença' })).not.toBeInTheDocument()
+  expect(screen.getByText('Confira se tem a garantia do FGC e quem é o emissor.')).toBeInTheDocument()
+  expect(screen.queryByText('rende mais')).not.toBeInTheDocument()
 })

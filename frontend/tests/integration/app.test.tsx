@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { Meta, NovaMeta, Operacao, Painel } from '../../src/domain/modelos.ts'
+import type { Operacao, Painel } from '../../src/domain/modelos.ts'
 import { App } from '../../src/presentation/App.tsx'
 import { limpo, painel } from '../apoio/exemplos.ts'
 
-let atual: Painel, operacoes: Operacao[], metas: Meta[], enviados: unknown[]
+let atual: Painel, operacoes: Operacao[], enviados: unknown[]
 const A = 'http://localhost:3000/api'
 const servidor = setupServer(
   http.get(`${A}/painel`, ({ request }) => {
@@ -17,19 +17,13 @@ const servidor = setupServer(
   }),
   http.get(`${A}/operacoes`, () => HttpResponse.json(operacoes)),
   http.get(`${A}/proventos`, () => HttpResponse.json([{ id: 1, data: '2026-01-15', ticker: 'FICT11', tipo: 'Rendimento', valor: 4.8 }])),
-  http.get(`${A}/metas`, () => HttpResponse.json(metas)),
-  http.post(`${A}/metas`, async ({ request }) => {
-    const m = await request.json() as NovaMeta
-    metas = [{ prazo: null, ...m, id: 1 }]
-    enviados.push(m)
-    return HttpResponse.json({ id: 1 }, { status: 201 })
-  }),
+  http.get(`${A}/comparacao`, () => HttpResponse.json({ comparacao: { data: '2026-01-06', desde: '2026-01-05', carteira: 34.8, cdi: 20, ibovespa: null } })),
 )
 beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => servidor.close())
 afterEach(() => servidor.resetHandlers())
 beforeEach(() => {
-  atual = painel(); metas = []; enviados = []
+  atual = painel(); enviados = []
   operacoes = [{ id: 1, data: '2026-01-05', ticker: 'EXMP3', tipo: 'compra', quantidade: 10, valor: 300 }]
 })
 const abrir = async (rota = '') => {
@@ -118,15 +112,22 @@ test('navega para outro dia gravado e volta', async () => {
   expect(await screen.findByText(/6 de janeiro/)).toBeInTheDocument()
 })
 
-test('cria uma meta e mostra quanto falta', async () => {
-  const u = await abrir('#/metas')
-  await u.click(screen.getByRole('button', { name: 'Criar meta' }))
-  const d = within(screen.getByRole('dialog'))
-  await u.type(d.getByLabelText('Nome'), 'Reserva')
-  await u.type(d.getByLabelText('Valor da carteira'), '10.000')
-  await u.click(d.getByRole('button', { name: 'Criar meta' }))
-  expect(await screen.findByRole('progressbar', { name: 'Reserva' })).toHaveAttribute('aria-valuenow', '9')
-  expect(enviados).toEqual([{ nome: 'Reserva', valorAlvo: 10_000 }])
+test('a visão geral responde quanto ganhou, se valeu a pena, a renda e quem ajudou', async () => {
+  await abrir()
+  const cartao = (titulo: string) => limpo(screen.getByRole('heading', { name: titulo }).closest('section')!.textContent)
+  expect(cartao('Seu resultado de verdade')).toContain('+R$ 34,80') // 30 de valorização + 4,80 de rendimento
+  expect(cartao('Seu resultado de verdade')).not.toContain('Vendas já feitas')
+  await waitFor(() => expect(cartao('Valeu a pena?')).toContain('Sua carteira está R$ 14,80 acima do CDI.'))
+  expect(cartao('Valeu a pena?')).toContain('Se fosse no Ibovespasem dados agora')
+  expect(cartao('Valeu a pena?')).toContain('pouco tempo')
+  expect(cartao('Quem ajudou e quem atrapalhou')).toMatch(/^Quem ajudou e quem atrapalhouEXMP3\+R\$ 30,00.*63% do dinheiro está em FICT11\. Se ele cair 10%, você perde R\$ 57,00, ou 6,3% da carteira\.$/)
+  expect(cartao('Quanto pinga por mês')).toContain('Histórico')
+})
+
+test('sem preço de algum ativo, não compara com o CDI', async () => {
+  servidor.use(http.get(`${A}/comparacao`, () => HttpResponse.json({ comparacao: null })))
+  await abrir()
+  expect(await screen.findByText('Aparece quando todos os seus ativos tiverem preço gravado.')).toBeInTheDocument()
 })
 
 test('excluir só acontece depois de confirmar', async () => {
@@ -142,7 +143,7 @@ test('excluir só acontece depois de confirmar', async () => {
   confirmar.mockRestore()
 })
 
-test.each([['#/ativos', 'Ativos'], ['#/rendimentos', 'Rendimentos'], ['#/analise', 'Análise'], ['#/movimentacoes', 'Movimentações'], ['#/nao-existe', 'Visão geral']])(
+test.each([['#/ativos', 'Ativos'], ['#/movimentacoes', 'Movimentações'], ['#/rendimentos', 'Visão geral'], ['#/nao-existe', 'Visão geral']])(
   'a rota %s abre %s', async (rota, titulo) => {
     await abrir(rota)
     expect(screen.getByRole('heading', { level: 1, name: titulo })).toBeInTheDocument()
@@ -168,7 +169,7 @@ test('ativo que não existe explica e oferece a volta', async () => {
 
 test('registra um rendimento', async () => {
   servidor.use(http.post(`${A}/proventos`, async ({ request }) => { enviados.push(await request.json()); return HttpResponse.json({ id: 2 }, { status: 201 }) }))
-  const u = await abrir('#/rendimentos')
+  const u = await abrir('#/movimentacoes')
   await u.click(screen.getByRole('button', { name: 'Registrar rendimento' }))
   const d = within(screen.getByRole('dialog'))
   await u.selectOptions(d.getByLabelText('Ativo'), 'FICT11')

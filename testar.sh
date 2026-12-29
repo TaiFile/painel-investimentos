@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Roda os testes no Docker. Não precisa de Node instalado.
+# Roda os testes no Docker. Não precisa de Java nem de Node instalados.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -8,13 +8,13 @@ limpar() { testes down -v --remove-orphans >/dev/null 2>&1 || true; }
 
 unit() {
   testes build testes-backend testes-frontend
-  testes run --rm --no-deps testes-backend npm run test:unit
+  testes run --rm --no-deps testes-backend mvn -o -B -ntp test -DexcludedGroups=integracao
   testes run --rm --no-deps testes-frontend npm run test:unit
 }
 integracao() {
   testes build testes-backend testes-frontend
   testes up -d --wait banco
-  testes run --rm testes-backend npm run test:integration
+  testes run --rm testes-backend mvn -o -B -ntp test -Dgroups=integracao
   testes run --rm --no-deps testes-frontend npm run test:integration
 }
 e2e() {

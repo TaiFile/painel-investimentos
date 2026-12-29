@@ -17,13 +17,19 @@ export function escalaDeRendimento(valores: number[]): Escala {
       posicao: n => (Math.log(1 + n / 100) - la + folga) / (lb - la + 2 * folga),
     }
   }
+  return escalaComum(valores)
+}
+
+/** Régua de sempre, com o zero e marcas redondas. */
+export function escalaComum(valores: number[]): Escala {
+  const [min, max] = [Math.min(0, ...valores), Math.max(0, ...valores)]
   const bruto = (max - min || 1) / 4
   const casa = 10 ** Math.floor(Math.log10(bruto))
   const passo = [1, 2, 5, 10].map(m => m * casa).find(p => p >= bruto)!
   const marcas: number[] = []
   for (let k = Math.ceil(min / passo - 1e-9); k * passo <= max + passo * 1e-9; k++) marcas.push(k * passo + 0)
   const folga = (max - min || 1) * 0.05
-  return { proporcional, marcas, posicao: n => (n - min + folga) / (max - min + 2 * folga || 1) }
+  return { proporcional: false, marcas, posicao: n => (n - min + folga) / (max - min + 2 * folga || 1) }
 }
 
 /** Afasta rótulos que ficariam um em cima do outro, mantendo a ordem. */

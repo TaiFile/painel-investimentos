@@ -1,12 +1,13 @@
 // Smoke: depois de subir, o painel está de pé? Só leitura, então pode rodar com a sua carteira real.
 // Cada teste cobre uma peça, da página ao banco. O primeiro que falha mostra onde está o problema.
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
 import { before, test } from 'node:test'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const URL_PAINEL = process.env.URL_PAINEL ?? 'http://localhost'
-const MCP = process.env.MCP_ARQUIVO ?? '/app/dist/mcp.js'
+const MCP = process.env.MCP ?? '/app/mcp'
 const ESPERA = Number(process.env.ESPERA_SEGUNDOS ?? 15)
 const abrir = (caminho, opcoes) => fetch(URL_PAINEL + caminho, { signal: AbortSignal.timeout(5000), ...opcoes })
 const json = async caminho => {
@@ -49,7 +50,7 @@ test('Banco de dados conectado', async () => {
 })
 
 test('Carteira carrega e as contas batem', async () => {
-  for (const c of ['/api/operacoes', '/api/proventos', '/api/metas']) assert.ok(Array.isArray(await json(c)), c)
+  for (const c of ['/api/operacoes', '/api/proventos']) assert.ok(Array.isArray(await json(c)), c)
   const p = await json('/api/painel')
   const soma = p.posicoes.reduce((s, x) => s + (x.valor ?? 0), 0)
   assert.ok(Math.abs(soma - p.valor) < 0.02, `total ${p.valor}, soma dos ativos ${soma}`)
@@ -60,16 +61,36 @@ test('Outros sites não leem sua carteira', async () => {
   assert.equal(r.status, 403, `respondeu ${r.status}`)
 })
 
+/** Conversa com o servidor MCP como o Claude faz: uma mensagem JSON por linha, pelo stdin e stdout. */
+function abrirMcp() {
+  const p = spawn(MCP, { stdio: ['pipe', 'pipe', 'ignore'] })
+  const linhas = createInterface({ input: p.stdout })
+  const enviar = m => p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`)
+  let id = 0
+  return {
+    avisar: method => enviar({ method }),
+    async pedir(method, params) {
+      const resposta = once(linhas, 'line', { signal: AbortSignal.timeout(20_000) })
+      enviar({ id: ++id, method, params })
+      const r = JSON.parse((await resposta)[0])
+      assert.ok(r.id === id && r.result, `${method}: ${JSON.stringify(r.error ?? r)}`)
+      return r.result
+    },
+    fechar: () => p.stdin.end(),
+  }
+}
+
 test('Claude consegue acessar (MCP)', async () => {
-  const cliente = new Client({ name: 'smoke', version: '1' })
-  await cliente.connect(new StdioClientTransport({ command: process.execPath, args: [MCP], env: process.env, stderr: 'ignore' }))
+  const mcp = abrirMcp()
   try {
-    const { tools } = await cliente.listTools()
+    await mcp.pedir('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } })
+    mcp.avisar('notifications/initialized')
+    const { tools } = await mcp.pedir('tools/list', {})
     for (const nome of ['ver_carteira', 'registrar_fechamento', 'registrar_operacao']) assert.ok(tools.some(t => t.name === nome), `falta ${nome}`)
-    const r = await cliente.callTool({ name: 'ver_carteira', arguments: {} })
+    const r = await mcp.pedir('tools/call', { name: 'ver_carteira', arguments: {} })
     assert.ok(!r.isError, r.content[0].text)
     assert.equal(JSON.parse(r.content[0].text).valor, (await json('/api/painel')).valor)
   } finally {
-    await cliente.close()
+    mcp.fechar()
   }
 })

@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { useIndices } from '../../application/useMercado.ts'
+import { textoOuNada, useSalvo } from '../../application/useSalvo.ts'
 import type { Indice, PeriodoIndices } from '../../domain/modelos.ts'
 import { dataCheia, decimal, mesAno, pct, pontos, preco } from '../formatters/formato.ts'
 import { Abas } from './Abas.tsx'
@@ -8,6 +8,7 @@ import { Variacao } from './Variacao.tsx'
 
 const PERIODOS: { nome: string; valor: PeriodoIndices }[] = [{ nome: '6 meses', valor: '6m' }, { nome: '1 ano', valor: '1a' }, { nome: '5 anos', valor: '5a' }, { nome: '10 anos', valor: '10a' }]
 const CORES = 6
+const PADRAO: (string | null)[] = ['selic', 'ipca', 'ibovespa', 'bitcoin', null, null]
 const valorAtual = (i: Indice) => (i.atual === null ? 'Sem dado' : i.unidade === 'reais' ? preco(i.atual) : i.unidade === 'pontos' ? `${pontos(i.atual)} pontos` : `${decimal(i.atual)}%`)
 
 function MiniGrafico({ valores }: { valores: (number | null)[] }) {
@@ -18,9 +19,9 @@ function MiniGrafico({ valores }: { valores: (number | null)[] }) {
 }
 
 export function PainelIndices() {
-  const [periodo, setPeriodo] = useState<PeriodoIndices>('1a')
+  const [periodo, setPeriodo] = useSalvo<PeriodoIndices>('indices-periodo', '1a', v => PERIODOS.some(p => p.valor === v))
   // Cada escolhido ocupa uma das 6 cores e fica com ela até sair, para a cor não mudar de dono.
-  const [vagas, setVagas] = useState<(string | null)[]>(['selic', 'ipca', 'ibovespa', 'bitcoin', null, null])
+  const [vagas, setVagas] = useSalvo('indices-escolhidos', PADRAO, v => Array.isArray(v) && v.length === CORES && v.every(textoOuNada))
   const { dados, erro, carregando, repetir } = useIndices(periodo)
 
   if (!dados) return <section className="cartao">{erro

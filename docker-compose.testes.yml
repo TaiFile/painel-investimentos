@@ -3,7 +3,9 @@
 name: painel-investimentos-testes
 
 x-banco: &banco
-  DATABASE_URL: postgres://painel:teste@banco:5432/painel_teste
+  SPRING_DATASOURCE_URL: jdbc:postgresql://banco:5432/painel_teste
+  SPRING_DATASOURCE_USERNAME: painel
+  SPRING_DATASOURCE_PASSWORD: teste
 
 services:
   banco:
@@ -41,18 +43,21 @@ services:
       backend: { condition: service_healthy }
 
   smoke:
-    build: { context: ./backend, target: producao }
-    command: ["node", "--test", "--test-reporter=./smoke/relatorio.mjs", "smoke/smoke.test.mjs"]
+    build:
+      context: ./smoke
+      additional_contexts: { backend: "service:backend" }
     network_mode: service:frontend
     environment: { <<: *banco }
-    volumes: ["./smoke:/app/smoke:ro"]
+    volumes: ["./smoke:/smoke:ro"]
     depends_on: [frontend]
 
   e2e:
-    build: { context: ., dockerfile: e2e/Dockerfile }
+    build:
+      context: ./e2e
+      additional_contexts: { backend: "service:backend" }
     network_mode: service:frontend
     init: true
     ipc: host # o Chromium precisa de memória compartilhada
-    environment: { <<: *banco, CI: "1" }
+    environment: { <<: *banco, CI: "1", BANCO_DE_TESTE: "postgres://painel:teste@banco:5432/painel_teste" }
     volumes: ["./e2e/resultado:/e2e/resultado"]
     depends_on: [frontend]
