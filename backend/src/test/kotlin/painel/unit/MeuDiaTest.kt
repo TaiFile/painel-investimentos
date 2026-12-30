@@ -1,12 +1,12 @@
 package painel.unit
 
 import org.junit.jupiter.api.Test
-import painel.features.indices.Ponto
-import painel.features.meudia.TipoDePonto.ALTA_NO_MES
-import painel.features.meudia.TipoDePonto.CONCENTRACAO
-import painel.features.meudia.TipoDePonto.LONGE_DA_MAXIMA
-import painel.features.meudia.TipoDePonto.QUEDA_NO_MES
-import painel.features.meudia.montarMeuDia
+import painel.features.indices.dto.Ponto
+import painel.features.meudia.dto.TipoDePonto.ALTA_NO_MES
+import painel.features.meudia.dto.TipoDePonto.CONCENTRACAO
+import painel.features.meudia.dto.TipoDePonto.LONGE_DA_MAXIMA
+import painel.features.meudia.dto.TipoDePonto.QUEDA_NO_MES
+import painel.features.meudia.service.montarMeuDia
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals

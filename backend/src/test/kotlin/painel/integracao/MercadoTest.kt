@@ -5,7 +5,7 @@ import painel.apoio.Integracao
 import painel.apoio.ItemFalso
 import painel.apoio.rss
 import painel.apoio.yahoo
-import painel.features.indices.Periodo
+import painel.features.indices.service.Periodo
 import painel.infrastructure.Fontes
 import java.time.Duration
 import java.time.Instant

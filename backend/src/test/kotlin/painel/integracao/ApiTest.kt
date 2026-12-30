@@ -6,7 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.io.ClassPathResource
 import painel.apoio.Integracao
-import painel.features.importacaob3.ImportacaoB3Service
+import painel.features.importacaob3.service.ImportacaoB3Service
 import java.net.Socket
 import java.util.concurrent.CompletableFuture
 import kotlin.test.assertContains

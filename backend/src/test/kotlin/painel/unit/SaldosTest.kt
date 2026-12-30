@@ -2,11 +2,11 @@ package painel.unit
 
 import org.junit.jupiter.api.Test
 import painel.common.ErroDePedido
-import painel.features.carteira.LinhaOperacao
-import painel.features.carteira.Saldo
-import painel.features.carteira.calcularSaldos
-import painel.features.operacoes.TipoOperacao.COMPRA
-import painel.features.operacoes.TipoOperacao.VENDA
+import painel.features.carteira.repository.LinhaOperacao
+import painel.features.carteira.service.Saldo
+import painel.features.carteira.service.calcularSaldos
+import painel.features.operacoes.dto.TipoOperacao.COMPRA
+import painel.features.operacoes.dto.TipoOperacao.VENDA
 import java.time.LocalDate
 import kotlin.test.assertContains
 import kotlin.test.assertEquals

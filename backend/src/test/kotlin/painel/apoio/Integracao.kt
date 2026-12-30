@@ -12,10 +12,10 @@ import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.ActiveProfiles
-import painel.features.ativos.AtivosService
-import painel.features.focus.FocusService
-import painel.features.indices.IndicesService
-import painel.features.noticias.NoticiasService
+import painel.features.ativos.service.AtivosService
+import painel.features.focus.service.FocusService
+import painel.features.indices.service.IndicesService
+import painel.features.noticias.service.NoticiasService
 import painel.infrastructure.Fontes
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper

@@ -5,7 +5,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
 import painel.apoio.Integracao
 import painel.common.ErroDePedido
-import painel.features.seed.SeedService
+import painel.features.seed.service.SeedService
 import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlin.test.assertContains
