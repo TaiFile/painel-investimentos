@@ -97,7 +97,7 @@ Rodam no Docker, sem precisar de Java nem de Node, em um banco à parte que some
 | `./testar.sh smoke` | Se o seu painel no ar está de pé: página, backend, banco, contas, proteção e MCP. Só leitura |
 | `./testar.sh unit` | Contas e regras do back; cálculos e componentes do front |
 | `./testar.sh integracao` | API e MCP com Postgres real; telas do front com a API simulada |
-| `./testar.sh e2e` | Fluxos essenciais no navegador, com tudo ligado |
+| `./testar.sh e2e` | Todos os fluxos da tela no navegador, com o Playwright e tudo ligado |
 | `./testar.sh tudo` | unit, integracao e e2e |
 
 O `painel.command` já roda o smoke. Rode `tudo` antes de enviar para o git. Quando um e2e falha, o relatório fica em `e2e/resultado/relatorio/index.html`.

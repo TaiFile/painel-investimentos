@@ -14,6 +14,7 @@ test('compra muda o preço médio, venda acima do saldo é recusada e exclusão 
   await d.getByRole('button', { name: 'Cancelar' }).click()
   await expect(linha(page, 'EXMP3')).toContainText('30 × R$ 40,00')
 
+  await page.getByRole('link', { name: 'Visão geral' }).click()
   await page.getByRole('link', { name: 'Movimentações' }).click()
   page.once('dialog', x => x.accept())
   await page.getByRole('button', { name: /Excluir Compra de 15/ }).click()
