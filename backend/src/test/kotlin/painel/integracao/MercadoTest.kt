@@ -212,8 +212,9 @@ class MercadoTest : Integracao() {
     @Test
     fun `ganhos da carteira e de um ativo`() {
         assertEquals("""{"ganhos":null,"semPreco":[]}""", ler("/ganhos").toString())
-        chamar("POST", "/operacoes", compra)
-        chamar("POST", "/operacoes", compra + ("ticker" to "SEMP3"))
+        val recente = compra + ("data" to "${LocalDate.now().minusDays(20)}")
+        chamar("POST", "/operacoes", recente)
+        chamar("POST", "/operacoes", recente + ("ticker" to "SEMP3"))
         internet.derrubar("SEMP3")
         val r = ler("/ganhos")
         assertEquals("""["SEMP3"]""", r.path("semPreco").toString())
