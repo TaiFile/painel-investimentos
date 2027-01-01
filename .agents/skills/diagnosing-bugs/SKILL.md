@@ -22,6 +22,8 @@ Só corrija depois de conseguir explicar a causa: qual entrada ou estado, em qua
 | Conta do frontend | `frontend/tests/unit/` |
 | Tela | `frontend/tests/integration/` |
 
+No front, use a skill `component-testing`. Veja na aba de rede se o erro é da tela ou da resposta da API.
+
 Não reproduza com os dados reais da carteira: invente valores que causem o mesmo erro. Não conseguiu reproduzir? Diga isso e levante mais dados. Não corrija no palpite.
 
 ## 2. Localizar
