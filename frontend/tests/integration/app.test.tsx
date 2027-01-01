@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Operacao, Painel } from '../../src/domain/modelos.ts'
+import { hojeEmSaoPaulo } from '../../src/domain/regras.ts'
 import { App } from '../../src/presentation/App.tsx'
 import { limpo, painel } from '../apoio/exemplos.ts'
 
@@ -156,7 +157,7 @@ test('a visão geral responde quanto ganhou, se valeu a pena, a renda e quem aju
 })
 
 test('rendimentos: mostra o que caiu, sem virar média por mês', async () => {
-  const p = { data: new Date().toISOString().slice(0, 8) + '01', ticker: 'FICT11', tipo: 'Rendimento' }
+  const p = { data: hojeEmSaoPaulo().slice(0, 8) + '01', ticker: 'FICT11', tipo: 'Rendimento' }
   servidor.use(http.get(`${A}/proventos`, () => HttpResponse.json([{ ...p, id: 1, valor: 2.5 }, { ...p, id: 2, valor: 14.5 }])))
   await abrir()
   const cartao = screen.getByRole('heading', { name: 'Rendimentos recebidos' }).closest('section')!

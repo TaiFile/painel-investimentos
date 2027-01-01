@@ -4,12 +4,13 @@ import painel.infrastructure.Internet
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.CopyOnWriteArrayList
 
 private val BR = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-private fun hoje() = LocalDate.now(ZoneOffset.UTC)
+private fun hoje() = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
 private fun LocalDate.segundos() = atStartOfDay(ZoneOffset.UTC).toEpochSecond()
 
 /** Mesmo formato das respostas reais, com valores inventados. O último preço é o de [fim]. */
