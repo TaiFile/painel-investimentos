@@ -7,7 +7,11 @@ server:
 painel:
   seed: ${SEED:}
   pasta-seeds: ${PASTA_SEEDS:seeds}
-  atualizar-ao-ligar: true
+  atualizar-ao-ligar: true # e, com isso, de hora em hora no pregão
+  pluggy:
+    client-id: ${PLUGGY_CLIENT_ID:}
+    client-secret: ${PLUGGY_CLIENT_SECRET:}
+    itens: ${PLUGGY_ITENS:}
 
 spring:
   application.name: painel-investimentos

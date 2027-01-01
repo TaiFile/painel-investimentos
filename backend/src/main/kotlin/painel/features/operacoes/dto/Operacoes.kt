@@ -30,4 +30,4 @@ data class NovaOperacao(
     val permitirRepetida: Boolean = false,
 )
 
-data class Operacao(val id: Int, val data: LocalDate, val ticker: String, val tipo: TipoOperacao, val quantidade: Double, val valor: Double)
+data class Operacao(val id: Int, val data: LocalDate, val ticker: String, val tipo: TipoOperacao, val quantidade: Double, val valor: Double, /** Entrou sozinha, a partir da corretora. */ val daCorretora: Boolean = false)

@@ -1,6 +1,7 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { afastar, escalaComum, escalaDeRendimento } from '../../domain/escala.ts'
 import { dataCheia, mesAno, pct, pctEixo } from '../formatters/formato.ts'
+import { useLargura } from './useLargura.ts'
 
 export interface LinhaDoGrafico { id: string; nome: string; cor: string; valores: (number | null)[] }
 const M = { cima: 14, baixo: 26 }
@@ -20,13 +21,7 @@ const curto = (nome: string, cabe: number) => (nome.length > cabe ? `${nome.slic
 export function GraficoComparacao({ datas, linhas, altura = 340, reais, titulo = i => <>De {dataCheia(datas[0])} a {dataCheia(datas[i])}</>,
   descricao = 'Rendimento acumulado de cada índice no período.' }: Props) {
   const [foco, setFoco] = useState<number | null>(null)
-  const [largura, setLargura] = useState(600)
-  const caixa = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const o = new ResizeObserver(([e]) => setLargura(e.contentRect.width))
-    o.observe(caixa.current!)
-    return () => o.disconnect()
-  }, [])
+  const { caixa, largura } = useLargura()
 
   const fim = datas.length - 1
   const sel = Math.min(foco ?? fim, fim)

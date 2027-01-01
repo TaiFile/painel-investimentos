@@ -29,5 +29,5 @@ class AtivosService(private val repositorio: AtivosRepository) {
     fun nenhumCadastrado() = repositorio.nenhumCadastrado()
 
     /** Só os que a pessoa ainda tem. */
-    fun emCarteira() = repositorio.emCarteira()
+    fun emCarteira(comDesligados: Boolean = false) = repositorio.emCarteira(comDesligados)
 }

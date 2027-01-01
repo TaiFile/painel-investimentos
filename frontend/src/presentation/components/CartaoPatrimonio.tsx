@@ -3,6 +3,7 @@ import type { Painel } from '../../domain/modelos.ts'
 import { PERIODOS, recortar, rentabilidade } from '../../domain/regras.ts'
 import { dataCheia, pct, reaisInteiros, useDinheiro } from '../formatters/formato.ts'
 import { Abas } from './Abas.tsx'
+import { BotaoMovimentacoes } from './BotaoMovimentacoes.tsx'
 import { GraficoLinha } from './GraficoLinha.tsx'
 import { Variacao } from './Variacao.tsx'
 
@@ -25,9 +26,10 @@ export function CartaoPatrimonio({ painel: p }: { painel: Painel }) {
               {p.ibovespaPct !== null && <span className="suave">. Ibovespa: {pct(p.ibovespaPct)}</span>}</p>
           )}
         </div>
-        <dl className="fatos">
-          <div><dt>Você investiu</dt><dd>{reais(p.investido)}</dd></div>
-        </dl>
+        <div className="fatos-e-botao">
+          <dl><dt>Você investiu</dt><dd>{reais(p.investido)}</dd></dl>
+          <BotaoMovimentacoes />
+        </div>
       </div>
       {p.semPrecoDoDia.length > 0 && <p className="aviso">Sem preço deste dia para {p.semPrecoDoDia.join(', ')}. A variação do dia não inclui {p.semPrecoDoDia.length > 1 ? 'esses ativos' : 'esse ativo'}.</p>}
 

@@ -6,6 +6,7 @@ import painel.apoio.Integracao
 import painel.mcp.Ferramentas
 import painel.mcp.ServidorMcp
 import tools.jackson.databind.JsonNode
+import java.time.Instant
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,6 +57,20 @@ class McpTest : Integracao() {
         assertContains(erro("registrar_fechamento", mapOf("data" to "2026-01-06", "cotacoes" to listOf(mapOf("ticker" to "NADA3", "preco" to 1)))), "NADA3")
         assertTrue(usar("ver_carteira").json().path("data").isNull)
         assertEquals(1, usar("listar_operacoes").json().size())
+    }
+
+    @Test
+    fun `anota quando o Claude gravou, e não quando só leu ou errou`() {
+        fun ultima() = ler("/atualizacoes").path("claude")
+        usar("ver_carteira")
+        usar("registrar_operacao", compra + ("quantidade" to -1))
+        assertTrue(ultima().isNull)
+        val antes = Instant.now().minusSeconds(60)
+        val id = usar("registrar_operacao", compra).json().path("id").asInt()
+        assertEquals("registrar_operacao", ultima().path("ferramenta").asString())
+        assertTrue(Instant.parse(ultima().path("em").asString()) > antes)
+        usar("excluir_operacao", mapOf("id" to id))
+        assertEquals("excluir_operacao", ultima().path("ferramenta").asString())
     }
 
     @Test

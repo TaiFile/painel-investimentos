@@ -23,7 +23,7 @@ class BancoAntigoTest : Integracao() {
 
     private fun criar(ultimaMigracao: String) {
         db.sql("CREATE SCHEMA antigo").update()
-        for (comando in listOf("CREATE TABLE migracoes (arquivo TEXT PRIMARY KEY)", "CREATE TABLE operacoes (id INTEGER)",
+        for (comando in listOf("CREATE TABLE migracoes (arquivo TEXT PRIMARY KEY)", "CREATE TABLE operacoes (id INTEGER)", "CREATE TABLE proventos (id INTEGER PRIMARY KEY)",
             "INSERT INTO operacoes VALUES (7)", "INSERT INTO migracoes VALUES ('$ultimaMigracao')")) dbAntigo.sql(comando).update()
     }
     private fun migrar() = Flyway.configure().dataSource(antigo).defaultSchema("antigo").also(Migracoes().adotarBancoAntigo()::customize).load().migrate()
@@ -33,7 +33,8 @@ class BancoAntigoTest : Integracao() {
     @Test
     fun `adota o banco da versão anterior sem mexer nos dados`() {
         criar("004_cache_externo.sql")
-        assertEquals(0, migrar().migrationsExecuted)
+        // Pula a V1, que ele já tem, e recebe só as seguintes.
+        assertEquals(listOf("2", "3", "4", "5", "6", "7", "8"), migrar().migrations.map { it.version })
         assertEquals(7, dbAntigo.sql("SELECT id FROM operacoes").query(Int::class.java).single())
     }
 

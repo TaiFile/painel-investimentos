@@ -31,6 +31,9 @@ services:
       <<: *banco
       HOST: 0.0.0.0
       SEED: ${SEED:-carteira.local.json}
+      PLUGGY_CLIENT_ID: ${PLUGGY_CLIENT_ID:-}
+      PLUGGY_CLIENT_SECRET: ${PLUGGY_CLIENT_SECRET:-}
+      PLUGGY_ITENS: ${PLUGGY_ITENS:-}
     # As seeds ficam fora da imagem, para seus dados não irem junto se ela for publicada.
     volumes: ["./backend/seeds:/app/seeds:ro"]
     depends_on:

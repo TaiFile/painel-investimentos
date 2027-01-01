@@ -18,7 +18,15 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.pow
 
 /** Uma série de preços ou de taxa acumulada, com o jeito de buscá-la. */
-class Serie(val id: String, val nome: String, val detalhe: String, val unidade: String, val grupo: String, val carregar: () -> List<Ponto>)
+class Serie(
+    val id: String, val nome: String,
+    /** O que é, para quem nunca ouviu falar. Nos ativos da carteira, o nome completo. */
+    val detalhe: String,
+    val unidade: String,
+    /** O que o número atual mede, como "ao ano" ou "por grama". */
+    val medida: String,
+    val grupo: String, val carregar: () -> List<Ponto>,
+)
 
 @Service
 class IndicesService(private val fontes: Fontes, private val ativos: AtivosService, private val relogio: Clock) {
@@ -26,36 +34,54 @@ class IndicesService(private val fontes: Fontes, private val ativos: AtivosServi
     // O Banco Central só entrega 10 anos por vez nas séries diárias.
     private val dezAnos get() = hoje.minusMonths(120).plusDays(1)
 
-    private val selic = Serie("selic", "Selic", "Juro básico, ao ano", "pct", "mercado") { acumularPorDia(sgs(11, dezAnos)) }
-    private val ipca = Serie("ipca", "IPCA", "Inflação em 12 meses", "pct", "mercado") { acumularPorMes(sgs(433, hoje.minusMonths(122))) }
-    val ibovespa = yahoo("ibovespa", "Ibovespa", "Principais ações do Brasil", "^BVSP", unidade = "pontos")
-    /** Fica fora da lista de índices, porque anda junto com a Selic. */
-    val cdi = Serie("cdi", "CDI", "Juro entre bancos", "pct", "mercado") { acumularPorDia(sgs(12, dezAnos)) }
+    private val selic = Serie("selic", "Selic", "O juro básico do Brasil, definido pelo Banco Central. Serve de base para os outros juros e para a renda fixa.",
+        "pct", "ao ano", "mercado") { acumularPorDia(sgs(11, dezAnos)) }
+    val cdi = Serie("cdi", "CDI", "O juro dos empréstimos entre bancos. Anda junto com a Selic e é a referência de CDBs, LCIs e fundos.",
+        "pct", "ao ano", "mercado") { acumularPorDia(sgs(12, dezAnos)) }
+    private val ipca = Serie("ipca", "IPCA", "A inflação oficial, medida pelo IBGE. Um investimento só ganha de verdade o que passar dela.",
+        "pct", "em 12 meses", "mercado") { acumularPorMes(sgs(433, hoje.minusMonths(122))) }
+    val ibovespa = yahoo("ibovespa", "Ibovespa", "As ações mais negociadas da bolsa brasileira. Quando dizem que a bolsa subiu, é dele que estão falando.", "^BVSP", "pontos", unidade = "pontos")
 
     private val mercado = listOf(
-        selic, ipca, ibovespa,
-        yahoo("ibrx100", "IBrX 100", "Pelo ETF BRAX11, que segue o índice", "BRAX11.SA"),
-        Serie("bitcoin", "Bitcoin", "Em reais", "reais", "mercado", ::bitcoin),
-        yahoo("dolar", "Dólar", "Comercial, em reais", "BRL=X"),
-        yahoo("sp500", "S&P 500", "EUA em reais, pelo ETF IVVB11", "IVVB11.SA"),
+        selic, cdi, ipca, ibovespa,
+        yahoo("ibrx100", "IBrX 100", "As 100 ações mais negociadas da bolsa brasileira. O preço é o do BRAX11, fundo que segue o índice.", "BRAX11.SA", "cota do BRAX11"),
+        yahoo("ifix", "IFIX", "Os principais fundos imobiliários da bolsa. O preço é o do XFIX11, fundo que segue uma versão do índice com os mais negociados.", "XFIX11.SA", "cota do XFIX11"),
+        yahoo("sp500", "S&P 500", "As 500 maiores empresas dos Estados Unidos. O preço é o do IVVB11, fundo que segue o índice em reais. Por isso o dólar também conta.", "IVVB11.SA", "cota do IVVB11"),
+        yahoo("dolar", "Dólar", "Quantos reais custa um dólar no câmbio comercial. O de turismo é mais caro.", "BRL=X", "em reais"),
+        yahoo("euro", "Euro", "Quantos reais custa um euro no câmbio comercial. O de turismo é mais caro.", "EURBRL=X", "em reais"),
+        Serie("bitcoin", "Bitcoin", "A maior criptomoeda, negociada todos os dias, a qualquer hora. Costuma variar muito mais que a bolsa.", "reais", "em reais", "mercado", ::bitcoin),
+        Serie("ouro", "Ouro", "O preço em Nova York convertido para reais. O dólar também mexe nele.", "reais", "por grama", "mercado", ::ouro),
     )
 
     /** Vem do banco, para a lista de ativos da pessoa nunca ficar escrita no código. */
-    fun doAtivo(ticker: String, nome: String = ticker) = yahoo(ticker, ticker, nome, "$ticker.SA", grupo = "carteira")
+    fun doAtivo(ticker: String, nome: String = ticker) = yahoo(ticker, ticker, nome, "$ticker.SA", "em reais", grupo = "carteira")
 
-    fun pontos(serie: Serie): Guardado<List<Ponto>>? = fontes.comCache("indice:${serie.id}", Duration.ofHours(3)) { serie.carregar() }
+    /** O preço que aparecia na tela em cada dia. O de [doAtivo] é menor no passado, porque desconta os rendimentos pagos. */
+    fun semAjuste(ticker: String) = Serie("preco:$ticker", ticker, ticker, "reais", "em reais", "carteira") { precos("$ticker.SA", ajustados = false) }
+
+    fun doMercado(id: String) = mercado.find { it.id == id }
+
+    /** [agora] ignora a validade do cache. */
+    fun pontos(serie: Serie, agora: Boolean = false): Guardado<List<Ponto>>? =
+        fontes.comCache("indice:${serie.id}", if (agora) Duration.ZERO else Duration.ofHours(3)) { serie.carregar() }
 
     /** De 4 em 4, para não disparar dezenas de pedidos de uma vez. */
-    fun pontos(series: List<Serie>) = series.chunked(4).flatMap { grupo -> grupo.emParalelo(::pontos) }
+    fun pontos(series: List<Serie>, agora: Boolean = false) = series.chunked(4).flatMap { grupo -> grupo.emParalelo { pontos(it, agora) } }
 
     fun listar(periodo: Periodo): Indices {
         val datas = datasDoPeriodo(hoje, periodo)
         val todas = mercado + ativos.emCarteira().map { doAtivo(it.ticker, it.nome) }
-        val meta = metaSelic()
+        val (meta, taxaCdi) = listOf(::metaSelic, ::cdiAoAno).emParalelo { it(false) }
         val indices = todas.zip(pontos(todas)).mapNotNull { (s, g) ->
             val r = g?.let { rendimentoNoPeriodo(it.dados, datas) } ?: return@mapNotNull null
-            val atual = when (s) { selic -> meta?.dados; ipca -> ultimos12Meses(g.dados); else -> g.dados.last().nivel }
-            Indice(s.id, s.nome, s.detalhe, s.unidade, s.grupo, atual, g.dados.last().data, g.antigo, r.valores, r.variacaoPct, r.desde)
+            val atual = when (s) { selic -> meta?.dados; cdi -> taxaCdi?.dados; ipca -> ultimos12Meses(g.dados); else -> g.dados.last().nivel }
+            Indice(
+                s.id, s.nome, s.detalhe, s.unidade, s.medida, s.grupo, atual, g.dados.last().data, g.antigo, r.valores,
+                variacaoPct = r.variacaoPct.takeIf { g.dados.last().data > datas.first() },
+                desde = r.desde,
+                ultimaPct = if (s == selic || s == cdi) null else g.dados.ultimaVariacao(),
+                taxas = when (s) { selic, cdi -> g.dados.taxasEm(datas, vezesNoAno = 252); ipca -> g.dados.taxasEm(datas, vezesNoAno = 1); else -> null },
+            )
         }
         val achados = indices.map { it.id }.toSet()
         return Indices(periodo.codigo, datas, indices, todas.filter { it.id !in achados }.map { it.nome })
@@ -78,10 +104,16 @@ class IndicesService(private val fontes: Fontes, private val ativos: AtivosServi
     private fun sgs(serie: Int, desde: LocalDate) = lerSgs(fontes.baixar(
         "https://api.bcb.gov.br/dados/serie/bcdata.sgs.$serie/dados?formato=json&dataInicial=${desde.format(BR)}&dataFinal=${hoje.format(BR)}"))
 
-    private fun yahoo(id: String, nome: String, detalhe: String, codigo: String, unidade: String = "reais", grupo: String = "mercado") =
-        Serie(id, nome, detalhe, unidade, grupo) {
-            lerYahoo(fontes.baixar("https://query1.finance.yahoo.com/v8/finance/chart/${URLEncoder.encode(codigo, Charsets.UTF_8)}?range=10y&interval=1d"))
-        }
+    private fun yahoo(id: String, nome: String, detalhe: String, codigo: String, medida: String, unidade: String = "reais", grupo: String = "mercado") =
+        Serie(id, nome, detalhe, unidade, medida, grupo) { precos(codigo) }
+
+    private fun precos(codigo: String, ajustados: Boolean = true) =
+        lerYahoo(fontes.baixar("https://query1.finance.yahoo.com/v8/finance/chart/${URLEncoder.encode(codigo, Charsets.UTF_8)}?range=10y&interval=1d"), ajustados)
+
+    private fun ouro(): List<Ponto> {
+        val (oncas, dolar) = listOf("GC=F", "BRL=X").emParalelo { precos(it) }
+        return ouroPorGrama(oncas, dolar)
+    }
 
     private fun bitcoin(): List<Ponto> {
         fun segundos(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toEpochSecond()

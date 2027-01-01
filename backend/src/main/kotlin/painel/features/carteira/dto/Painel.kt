@@ -49,4 +49,6 @@ data class Painel(
     val posicoes: List<Posicao>,
     val resumo: Resumo?,
     val historico: List<PontoHistorico>,
+    /** Ativos que a pessoa desligou nas configurações. Não entram em nada acima. */
+    val desligados: List<String>,
 )

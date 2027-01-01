@@ -69,6 +69,7 @@ fun montarPainel(dados: Dados, dataPedida: LocalDate? = null): Painel {
         posicoes,
         resumo = fechamento?.resumo,
         historico = montarHistorico(dados),
+        desligados = dados.desligados,
     )
 }
 

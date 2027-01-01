@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component
 import painel.Painel
 import painel.common.Entrada
 import painel.common.ErroDePedido
+import painel.features.atualizacoes.repository.AtualizacoesRepository
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.io.FilterInputStream
@@ -24,7 +25,7 @@ import java.util.concurrent.CountDownLatch
 
 /** Deixa o Claude ler e atualizar o painel. Não escolhe o transporte: serve ao stdio de hoje, aos testes e a HTTP no futuro. */
 @Component
-class ServidorMcp(private val fatias: List<Ferramentas>, private val entrada: Entrada) {
+class ServidorMcp(private val fatias: List<Ferramentas>, private val entrada: Entrada, private val atualizacoes: AtualizacoesRepository) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun ligar(transporte: McpServerTransportProvider): McpSyncServer = McpServer.sync(transporte)
@@ -41,11 +42,16 @@ class ServidorMcp(private val fatias: List<Ferramentas>, private val entrada: En
 
     fun <T : Any> chamar(f: Ferramenta<T>, dados: JsonNode): CallToolResult = try {
         val resposta = f.responder(entrada.ler(dados, f.tipo))
+        if (!f.soLe) marcarAtualizacao(f.nome)
         CallToolResult.builder().addTextContent(entrada.json.writerWithDefaultPrettyPrinter().writeValueAsString(resposta)).isError(false).build()
     } catch (e: Exception) {
         if (e !is ErroDePedido) log.error("Falha em {}", f.nome, e)
         CallToolResult.builder().addTextContent((e as? ErroDePedido)?.message ?: "Falha interna ao acessar o painel.").isError(true).build()
     }
+
+    /** O dado já foi gravado: uma falha aqui não pode fazer o Claude achar que precisa gravar de novo. */
+    private fun marcarAtualizacao(ferramenta: String) =
+        try { atualizacoes.marcar(ferramenta) } catch (e: Exception) { log.error("Não anotei a atualização feita por {}", ferramenta, e) }
 }
 
 /** Atende pelo stdin e stdout até o Claude fechar a conversa. */

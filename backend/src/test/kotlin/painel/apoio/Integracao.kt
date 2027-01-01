@@ -28,7 +28,10 @@ import java.time.Clock
 data class Resposta(val status: Int, val corpo: JsonNode)
 
 @TestConfiguration
-class SemInternet { @Bean @Primary fun internetFalsa() = InternetFalsa() }
+class SemInternet {
+    @Bean @Primary fun internetFalsa() = InternetFalsa()
+    @Bean @Primary fun bancoFalso() = BancoFalso()
+}
 
 /** A API inteira, com Postgres de verdade e sem internet. O banco começa vazio em cada teste. */
 @Tag("integracao")
@@ -39,6 +42,7 @@ abstract class Integracao {
     @Autowired lateinit var db: JdbcClient
     @Autowired lateinit var json: JsonMapper
     @Autowired lateinit var internet: InternetFalsa
+    @Autowired lateinit var banco: BancoFalso
     @Autowired private lateinit var ativos: AtivosService
     @Autowired private lateinit var relogio: Clock
     @LocalServerPort var porta = 0
@@ -47,8 +51,9 @@ abstract class Integracao {
     fun bancoLimpo(@Value("\${spring.datasource.url}") url: String) {
         // Trava: os testes apagam tudo. Só rodam no banco feito para isso.
         check(url.endsWith("/painel_teste")) { "Os testes só rodam no banco painel_teste." }
-        db.sql("TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, seeds_aplicadas, cache_externo RESTART IDENTITY CASCADE").update()
+        db.sql("TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, seeds_aplicadas, atualizacoes_do_claude, atualizacoes_automaticas, proventos_do_banco, renda_fixa, renda_fixa_valores, renda_fixa_lancamentos, renda_fixa_conferidos, contas_do_banco, lancamentos_do_banco, categorias_escolhidas, limites_de_gasto, investimentos_desligados, negocios_da_corretora, posicoes_na_corretora, cache_externo RESTART IDENTITY CASCADE").update()
         internet.recomecar()
+        banco.recomecar()
     }
 
     fun chamar(metodo: String, caminho: String, corpo: Any? = null): Resposta {

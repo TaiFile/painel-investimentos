@@ -25,7 +25,7 @@ export function ListaLancamentos({ lancamentos, acoes }: { lancamentos: Lancamen
         {lancamentos.map(l => (
           <li key={`${l.origem}${l.item.id}`}>
             <Monograma ticker={l.item.ticker} />
-            <span><b>{l.item.ticker}</b><small>{descrever(l)}</small></span>
+            <span><b>{l.item.ticker}</b><small>{descrever(l)}{l.origem === 'operacao' && l.item.daCorretora && ', pela corretora'}</small></span>
             <span className="num">{reais(l.item.valor)}<small>{dataCheia(l.data)}</small></span>
             <button className="excluir" onClick={() => excluir(l)} aria-label={`Excluir ${descrever(l)} de ${l.item.ticker}`}>Excluir</button>
           </li>

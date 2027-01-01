@@ -1,15 +1,20 @@
 import { useAtivo } from '../../application/useAtivo.ts'
+import { useGanhos } from '../../application/useMercado.ts'
 import type { Acoes } from '../../application/usePainel.ts'
 import type { Painel } from '../../domain/modelos.ts'
 import { juntarLancamentos } from '../../domain/regras.ts'
 import { Cartao } from '../components/Cartao.tsx'
-import { GraficoLinha } from '../components/GraficoLinha.tsx'
+import { CartaoEvolucao } from '../components/CartaoEvolucao.tsx'
+import { CartaoGanhos } from '../components/CartaoGanhos.tsx'
+import { CartoesDePreco } from '../components/CartaoPreco.tsx'
+import { CartaoRenda } from '../components/CartaoRenda.tsx'
 import { ListaLancamentos } from '../components/ListaLancamentos.tsx'
 import { Variacao } from '../components/Variacao.tsx'
-import { dataCheia, parte, pct, preco, qtd, useDinheiro } from '../formatters/formato.ts'
+import { parte, pct, preco, qtd, useDinheiro } from '../formatters/formato.ts'
 
 export function DetalheDoAtivo({ ticker, versao, painel, acoes }: { ticker: string; versao: number; painel: Painel; acoes: Acoes }) {
   const { ativo, erro } = useAtivo(ticker, versao)
+  const ganhos = useGanhos(versao, ticker)
   const { reais, comSinal } = useDinheiro()
   const p = painel.posicoes.find(x => x.ticker === ticker)
   if (erro) return <p className="aviso" role="alert">{erro} <a href="#/ativos">Ver todos os ativos</a></p>
@@ -31,15 +36,17 @@ export function DetalheDoAtivo({ ticker, versao, painel, acoes }: { ticker: stri
               <div><dt>Você tem</dt><dd>{qtd(p.quantidade)}<small>pagou {preco(p.precoMedio)} em média</small></dd></div>
               <div><dt>Vale</dt><dd>{p.valor === null ? '–' : <>{reais(p.valor)}<small>{parte((p.valor / painel.valor) * 100)} da carteira</small></>}</dd></div>
               <div><dt>Resultado</dt><dd>{p.resultado === null ? '–' : <><Variacao n={p.resultado}>{comSinal(p.resultado)}</Variacao><small>{pct(p.resultadoPct!, 1)}</small></>}</dd></div>
-            </> : <div><dt>Situação</dt><dd>Fora da carteira</dd></div>}
+            </> : <div><dt>Situação</dt><dd>{painel.desligados.includes(ticker) ? <>Desligado<small><a href="#/configuracoes">Mudar nas configurações</a></small></> : 'Fora da carteira'}</dd></div>}
             <div><dt>Rendimentos</dt><dd>{reais(recebido)}</dd></div>
           </dl>
         </div>
-        {ativo.precos.length < 2 ? <p className="suave">O gráfico de preço aparece quando houver dois dias gravados.</p>
-          : <GraficoLinha datas={ativo.precos.map(x => x.data)} descricao={`Preço de ${ticker}.`} eixo={preco}
-              series={[{ nome: 'Preço', valores: ativo.precos.map(x => x.preco), tom: 'principal' }]}
-              ler={i => <>Em {dataCheia(ativo.precos[i].data)}: <b>{preco(ativo.precos[i].preco)}</b></>} />}
       </section>
+      <CartaoGanhos key={`ganhos-${ticker}`} consulta={ganhos} ticker={ticker} />
+      <CartaoEvolucao key={ticker} ticker={ticker} versao={versao} />
+      <div className="grade-ativo">
+        <CartoesDePreco key={ticker} ticker={ticker} operacoes={ativo.operacoes} precoMedio={p?.precoMedio} />
+        {recebido > 0 && <CartaoRenda proventos={ativo.proventos} />}
+      </div>
       <Cartao titulo="Movimentações"><ListaLancamentos lancamentos={juntarLancamentos(ativo.operacoes, ativo.proventos)} acoes={acoes} /></Cartao>
     </div>
   )

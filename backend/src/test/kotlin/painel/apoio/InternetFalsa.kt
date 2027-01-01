@@ -36,6 +36,10 @@ private fun velas(dias: List<LocalDate>, preco: (Int) -> Double) = """{"t":${dia
 private fun ultimos(dias: Long, passo: Long = 1) = (dias downTo 0 step passo).map { hoje().minusDays(it) }
 private fun sgs(dias: List<LocalDate>, valor: String) = dias.joinToString(",", "[", "]") { """{"data":"${it.format(BR)}","valor":"$valor"}""" }
 
+/** Um preço por dia, dos últimos 400 até ontem. [preco] recebe quantos dias passaram desde o primeiro. */
+fun tesouro(vararg titulos: Pair<String, String>, preco: (Int) -> Double) = "Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha\n" +
+    titulos.joinToString("\n") { (tipo, vencimento) -> (0..399).joinToString("\n") { "$tipo;$vencimento;${hoje().minusDays(400L - it).format(BR)};0,1;0,1;1,00;1,00;${"%.2f".format(java.util.Locale.of("pt", "BR"), preco(it))}" } }
+
 private val PADRAO: List<Pair<Regex, () -> String>> = listOf(
     Regex("sgs\\.432") to { sgs(listOf(hoje()), "13.75") },
     Regex("sgs\\.433") to { sgs((24L downTo 1).map { hoje().withDayOfMonth(1).minusMonths(it) }, "0.5") },
@@ -45,6 +49,7 @@ private val PADRAO: List<Pair<Regex, () -> String>> = listOf(
     Regex("olinda.*Selic") to { expectativas(Triple("2026-01-02", "2027", 10), Triple("2026-01-02", "2026", 12), Triple("2025-12-30", "2026", 13)) },
     Regex("olinda.*IPCA") to { expectativas(Triple("2026-01-02", "2026", 5), Triple("2026-01-02", "2027", 4), Triple("2025-12-30", "2026", 9)) },
     Regex("finance\\.yahoo") to { yahoo(*Array(400) { 100 + it / 4.0 }) },
+    Regex("tesourotransparente") to { tesouro("Tesouro Selic" to "01/03/2031") { 100 + it / 10.0 } },
     Regex("livecoins") to { rss(
         ItemFalso("Bitcoin cai no fim do ano", "https://livecoins.com.br/c/", listOf("BTCBRL", "Notícias")),
         ItemFalso("Outra moeda lança rede", "https://livecoins.com.br/d/", listOf("BTCBRL", "Notícias"))) },

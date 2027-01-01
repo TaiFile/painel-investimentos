@@ -19,7 +19,7 @@ Responsabilidades dentro da feature:
 - **Repository** é o único que acessa o banco.
 - **DTO** é o formato do que entra e do que sai.
 
-A internet só é acessada por `infrastructure/Fontes.kt`, que guarda a última resposta boa.
+A internet só é acessada por `infrastructure/Fontes.kt`, que guarda a última resposta boa, e por `infrastructure/Pluggy.kt`, que não guarda nada.
 
 ### Frontend: camadas por responsabilidade
 
@@ -38,7 +38,7 @@ O repositório lida com dados financeiros de uma pessoa. Estas regras valem para
 - **Acesso só deste computador**: ainda não há login. O `Porteiro`, em `common/Http.kt`, recusa qualquer outra origem. Não o afrouxe nem publique o painel na internet sem criar autenticação antes.
 - **Só passa o que é conhecido**: valide toda entrada, da API, do MCP, da seed e dos arquivos. Texto vindo da internet também é entrada: link de notícia só vale se for `https` do próprio site.
 - **Limite o abuso**: pedidos e arquivos têm tamanho máximo.
-- **Nada sai sem precisar**: as fontes externas recebem só o código do ativo, nunca quantidade nem valor. Os endereços são fixos no código.
+- **Nada sai sem precisar**: as fontes externas recebem só o código do ativo, nunca quantidade nem valor. Os endereços são fixos no código. A Pluggy recebe só as chaves da pessoa, os códigos das conexões e o período; do que ela devolve, o painel grava compras, vendas e rendimentos, renda fixa, saldo das contas que rendem, movimentos de cofrinhos, uso do cartão e o extrato (data, descrição, valor e categoria), e descarta o resto. Nada disso vai para o log nem para o MCP.
 - **SQL só com parâmetros**: nunca monte consulta com texto que veio de fora.
 - **Erros sem detalhe interno**: a resposta explica o que a pessoa pode corrigir; o resto vai para o log, sem dado da carteira.
 - Se a verificação de segurança falhar ou der erro, negue o acesso.

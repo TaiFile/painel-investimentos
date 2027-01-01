@@ -12,7 +12,7 @@ export const painel = (p: Partial<Painel> = {}): Painel => ({
     posicao(),
   ],
   resumo: { destaques: [{ titulo: 'Bolsa', texto: 'Dia calmo.' }], fiqueDeOlho: [], fontes: [] },
-  historico: [{ data: '2026-01-06', valor: 900, investido: 870, diaPct: 0.446, ibovespaPct: -0.2 }], ...p,
+  historico: [{ data: '2026-01-06', valor: 900, investido: 870, diaPct: 0.446, ibovespaPct: -0.2 }], desligados: [], ...p,
 })
 /** O Intl usa espaço inseparável depois de R$. */
 export const limpo = (s: string | null | undefined) => (s ?? '').replace(/\u00a0/g, ' ')
