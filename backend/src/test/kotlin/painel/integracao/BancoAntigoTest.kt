@@ -34,7 +34,7 @@ class BancoAntigoTest : Integracao() {
     fun `adota o banco da versão anterior sem mexer nos dados`() {
         criar("004_cache_externo.sql")
         // Pula a V1, que ele já tem, e recebe só as seguintes.
-        assertEquals(listOf("2", "3", "4", "5", "6", "7", "8"), migrar().migrations.map { it.version })
+        assertEquals(listOf("2", "3", "4", "5", "6", "7", "8", "9"), migrar().migrations.map { it.version })
         assertEquals(7, dbAntigo.sql("SELECT id FROM operacoes").query(Int::class.java).single())
     }
 

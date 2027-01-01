@@ -46,7 +46,7 @@ export function App() {
   const conteudo = () => {
     if (atual.id === 'noticias') return <Noticias temCarteira={painel.posicoes.length > 0} />
     if (atual.id === 'ferramentas') return <Ferramentas aberta={rota.parametro} />
-    if (atual.id === 'renda-fixa') return <RendaFixa versao={versao} conferir={acoes.conferirCofrinho} />
+    if (atual.id === 'renda-fixa') return <RendaFixa versao={versao} corrigir={acoes.corrigirCofrinho} />
     if (atual.id === 'configuracoes') return <Configuracoes versao={versao} nome={nome} mudarNome={setNome} escolher={acoes.escolherInvestimento} />
     if (atual.id === 'gastos') return <Gastos versao={versao} />
     if (atual.id === 'movimentacoes' && operacoes.length) return <Movimentacoes operacoes={operacoes} proventos={proventos} posicoes={painel.posicoes} acoes={acoes} />

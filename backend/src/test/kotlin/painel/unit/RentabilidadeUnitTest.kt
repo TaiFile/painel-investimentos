@@ -66,7 +66,7 @@ class RentabilidadeUnitTest {
 
     @Test
     fun `cofrinho a 100 por cento do CDI anda junto com ele`() {
-        val a = cofrinho(listOf(lancamento(TipoLancamento.DEPOSITO, "01-29", null, 100.0), lancamento(TipoLancamento.DEPOSITO, "01-30", null, 500.0)), null, cdi, 100.0, hoje)!!
+        val a = cofrinho(listOf(lancamento(TipoLancamento.DEPOSITO, "01-29", null, 100.0), lancamento(TipoLancamento.DEPOSITO, "01-30", null, 500.0)), null, cdi, emptyList(), hoje)!!
         val r = montarRentabilidade(listOf(ParteCofrinho(a)), cdi, hoje)!!
         assertEquals(r.cdi, r.carteira)
     }

@@ -22,7 +22,7 @@ test.describe('com aplicações lidas do banco', () => {
     await expect(page.getByRole('button', { name: 'Por mês' })).toHaveAttribute('aria-pressed', 'true')
 
     const cofrinho = aplicacao(page, 'Cofrinho Viagem')
-    await expect(cofrinho).toContainText('Valor calculado. Confira no app do banco.')
+    await expect(cofrinho).toContainText('O banco não informa a taxa.')
     await cofrinho.getByRole('button', { name: 'Corrigir Cofrinho Viagem' }).click()
     const d = page.getByRole('dialog')
     await d.getByLabel('Quanto tem hoje').fill('1.234,56')

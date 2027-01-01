@@ -9,7 +9,9 @@ import painel.features.rendafixa.dto.TipoAplicacao
 import painel.features.rendafixa.dto.TipoLancamento
 import painel.features.rendafixa.repository.LinhaAplicacao
 import painel.features.rendafixa.repository.LinhaLancamento
+import painel.features.rendafixa.repository.LinhaTaxa
 import painel.features.rendafixa.repository.LinhaValor
+import painel.features.rendafixa.service.DESDE_SEMPRE
 import painel.features.rendafixa.service.lerRendaFixa
 import painel.features.rendafixa.service.montarRendaFixa
 import painel.infrastructure.DadosDoBanco
@@ -21,9 +23,10 @@ class RendaFixaUnitTest {
     private val hoje = d("2026-02-03")
     // 1% em cada um destes dias, para a conta ficar fácil.
     private val cdi = listOf("2026-01-29" to 100.0, "2026-01-30" to 101.0, "2026-02-02" to 102.01, "2026-02-03" to 103.0301).map { Ponto(d(it.first), it.second) }
-    private fun montar(dados: DadosDoBanco, conferidos: List<LinhaValor> = emptyList(), percentual: Double = 100.0) = lerRendaFixa(dados, hoje).let { l ->
-        montarRendaFixa(true, l.aplicacoes.map { it.copy(percentualCdi = percentual) }, l.valores, l.lancamentos, conferidos, cdi, hoje)
+    private fun montar(dados: DadosDoBanco, conferidos: List<LinhaValor> = emptyList(), vararg taxas: LinhaTaxa) = lerRendaFixa(dados, hoje).let { l ->
+        montarRendaFixa(true, l.aplicacoes, l.valores, l.lancamentos, conferidos, cdi, hoje, taxas = taxas.toList())
     }
+    private fun taxa(percentual: Double, desde: LocalDate = DESDE_SEMPRE, limite: Long? = null) = LinhaTaxa("cofrinho:c:Casa Nova", desde, percentual, limite)
     private val cofrinho = DadosDoBanco(listOf(contaFalsa("c", 5.0,
         lancamento("a", "Dinheiro reservado Cofrinho Casa Nova", -100.0, "2026-01-29"),
         lancamento("b", "Dinheiro reservado Cofrinho Casa Nova", -50.0, "2026-01-30"),
@@ -41,10 +44,35 @@ class RendaFixaUnitTest {
     }
 
     @Test
-    fun `valor conferido recomeça a conta e já inclui o que entrou no dia`() {
-        val c = montar(cofrinho, listOf(LinhaValor("cofrinho:c:Casa Nova", d("2026-02-02"), 20_000, null)), percentual = 120.0).aplicacoes.single()
-        assertEquals(listOf(202.4, 2.4), listOf(c.valor, c.ganhoTotal))
-        assertEquals(d("2026-02-02"), c.conferidoEm)
+    fun `valor conferido troca o saldo, já inclui o que entrou no dia e mantém os ganhos de antes`() {
+        val c = montar(cofrinho, listOf(LinhaValor("cofrinho:c:Casa Nova", d("2026-02-02"), 20_000, null)), taxa(120.0)).aplicacoes.single()
+        // 1,20 + 1,8144 antes; depois, 200 → 202,40
+        assertEquals(listOf(202.4, 5.41), listOf(c.valor, c.ganhoTotal))
+        assertEquals(listOf(d("2026-02-02"), d("2026-01-29")), listOf(c.conferidoEm, c.desde))
+    }
+
+    @Test
+    fun `sem taxa informada supõe 100%, e a informada vale desde o começo`() {
+        assertEquals(100.0 to 0, montar(cofrinho).aplicacoes.single().let { it.percentualCdi to it.taxas.size })
+        val c = montar(cofrinho, emptyList(), taxa(200.0)).aplicacoes.single()
+        // 100 → 102 + 50 = 152 → 155,04 − 20 = 135,04 → 137,7408
+        assertEquals(listOf(137.74, 7.74, 200.0), listOf(c.valor, c.ganhoTotal, c.percentualCdi))
+        assertEquals(null, c.taxas.single().desde)
+    }
+
+    @Test
+    fun `cada taxa vale a partir da sua data, e a que ainda não começou não muda nada`() {
+        val c = montar(cofrinho, emptyList(), taxa(200.0), taxa(0.0, d("2026-02-02")), taxa(300.0, d("2026-02-04"))).aplicacoes.single()
+        assertEquals(listOf(132.0, 2.0, 0.0), listOf(c.valor, c.ganhoTotal, c.percentualCdi))
+        assertEquals(listOf(null, d("2026-02-02"), d("2026-02-04")), c.taxas.map { it.desde })
+    }
+
+    @Test
+    fun `o que passa do limite da taxa rende 100%`() {
+        // 50 a 200% e o resto a 100%: 1,50 + 2,015 + 1,83515
+        val c = montar(cofrinho, emptyList(), taxa(200.0, limite = 5_000)).aplicacoes.single()
+        assertEquals(5.35, c.ganhoTotal)
+        assertEquals(50.0, c.taxas.single().limite)
     }
 
     @Test

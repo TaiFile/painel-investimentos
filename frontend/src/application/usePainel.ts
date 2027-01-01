@@ -50,7 +50,7 @@ export function usePainel() {
       excluirOperacao: comRecarga(painelApi.excluirOperacao),
       registrarProvento: comRecarga(painelApi.registrarProvento),
       excluirProvento: comRecarga(painelApi.excluirProvento),
-      conferirCofrinho: comRecarga(painelApi.conferirCofrinho),
+      corrigirCofrinho: comRecarga(painelApi.corrigirCofrinho),
       escolherInvestimento: comRecarga(painelApi.escolherInvestimento),
       importarB3: comRecarga(painelApi.importarB3),
     },

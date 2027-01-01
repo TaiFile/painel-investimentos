@@ -8,9 +8,11 @@ import painel.infrastructure.dia
 import java.time.LocalDate
 
 data class LinhaAplicacao(
-    val id: String, val tipo: TipoAplicacao, val instituicao: String, val nome: String, val taxa: String? = null, val vencimento: LocalDate? = null, val percentualCdi: Double = 100.0,
+    val id: String, val tipo: TipoAplicacao, val instituicao: String, val nome: String, val taxa: String? = null, val vencimento: LocalDate? = null,
     val historicoDesde: LocalDate? = null,
 )
+/** Quanto do CDI o cofrinho rende a partir de [desde]. */
+data class LinhaTaxa(val aplicacao: String, val desde: LocalDate, val percentual: Double, val limiteCentavos: Long? = null)
 data class LinhaValor(val aplicacao: String, val data: LocalDate, val centavos: Long, val quantidade: Double?)
 data class LinhaLancamento(val transacao: String, val aplicacao: String, val data: LocalDate, val tipo: TipoLancamento, val centavos: Long, val quantidade: Double? = null)
 
@@ -19,7 +21,7 @@ class RendaFixaRepository(private val db: JdbcClient) {
     /** Sem as que a pessoa desligou, a não ser que [comDesligadas]. */
     fun ativas(comDesligadas: Boolean = false): List<LinhaAplicacao> = db.sql("SELECT * FROM renda_fixa WHERE ativa AND (? OR id NOT IN (SELECT id FROM investimentos_desligados)) ORDER BY tipo DESC, instituicao, nome").param(comDesligadas).query { r, _ ->
         LinhaAplicacao(r.getString("id"), TipoAplicacao.entries.first { it.texto == r.getString("tipo") }, r.getString("instituicao"), r.getString("nome"),
-            r.getString("taxa"), r.getObject("vencimento", LocalDate::class.java), r.getDouble("percentual_cdi"), r.getObject("historico_desde", LocalDate::class.java))
+            r.getString("taxa"), r.getObject("vencimento", LocalDate::class.java), r.getObject("historico_desde", LocalDate::class.java))
     }.list()
 
     fun valores(): List<LinhaValor> = db.sql("SELECT * FROM renda_fixa_valores ORDER BY data")
@@ -32,9 +34,11 @@ class RendaFixaRepository(private val db: JdbcClient) {
     fun conferidos(): List<LinhaValor> = db.sql("SELECT * FROM renda_fixa_conferidos")
         .query { r, _ -> LinhaValor(r.getString("aplicacao"), r.dia("data"), r.getLong("centavos"), null) }.list()
 
+    fun taxas(): List<LinhaTaxa> = db.sql("SELECT * FROM taxas_dos_cofrinhos ORDER BY desde")
+        .query { r, _ -> LinhaTaxa(r.getString("aplicacao"), r.dia("desde"), r.getDouble("percentual"), r.getLong("limite_centavos").takeIf { !r.wasNull() }) }.list()
+
     fun desativarTodas() { db.sql("UPDATE renda_fixa SET ativa = false").update() }
 
-    /** O percentual do CDI escolhido pela pessoa continua. */
     fun salvar(a: LinhaAplicacao) {
         db.sql("""INSERT INTO renda_fixa (id, tipo, instituicao, nome, taxa, vencimento, historico_desde) VALUES (?, ?, ?, ?, ?, ?::date, ?::date)
                   ON CONFLICT (id) DO UPDATE SET instituicao = EXCLUDED.instituicao, nome = EXCLUDED.nome, taxa = EXCLUDED.taxa, vencimento = EXCLUDED.vencimento,
@@ -53,11 +57,18 @@ class RendaFixaRepository(private val db: JdbcClient) {
             .params(listOf(l.transacao, l.aplicacao, l.data, l.tipo.texto, l.centavos, l.quantidade)).update()
     }
 
-    /** false quando não é um cofrinho conhecido. */
-    fun conferir(id: String, data: LocalDate, centavos: Long, percentualCdi: Double): Boolean {
-        if (db.sql("UPDATE renda_fixa SET percentual_cdi = ? WHERE id = ? AND tipo = 'cofrinho'").params(percentualCdi, id).update() == 0) return false
+    fun ehCofrinho(id: String): Boolean = db.sql("SELECT count(*) FROM renda_fixa WHERE id = ? AND tipo = 'cofrinho'").param(id).query(Int::class.java).single() > 0
+
+    fun conferir(v: LinhaValor) {
         db.sql("INSERT INTO renda_fixa_conferidos (aplicacao, data, centavos) VALUES (?, ?, ?) ON CONFLICT (aplicacao) DO UPDATE SET data = EXCLUDED.data, centavos = EXCLUDED.centavos")
-            .params(id, data, centavos).update()
-        return true
+            .params(v.aplicacao, v.data, v.centavos).update()
+    }
+
+    fun apagarTaxas(aplicacao: String) { db.sql("DELETE FROM taxas_dos_cofrinhos WHERE aplicacao = ?").param(aplicacao).update() }
+
+    fun salvar(t: LinhaTaxa) {
+        db.sql("""INSERT INTO taxas_dos_cofrinhos (aplicacao, desde, percentual, limite_centavos) VALUES (?, ?, ?, ?::bigint)
+                  ON CONFLICT (aplicacao, desde) DO UPDATE SET percentual = EXCLUDED.percentual, limite_centavos = EXCLUDED.limite_centavos""")
+            .params(listOf(t.aplicacao, t.desde, t.percentual, t.limiteCentavos)).update()
     }
 }

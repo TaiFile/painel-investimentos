@@ -51,7 +51,7 @@ abstract class Integracao {
     fun bancoLimpo(@Value("\${spring.datasource.url}") url: String) {
         // Trava: os testes apagam tudo. Só rodam no banco feito para isso.
         check(url.endsWith("/painel_teste")) { "Os testes só rodam no banco painel_teste." }
-        db.sql("TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, seeds_aplicadas, atualizacoes_do_claude, atualizacoes_automaticas, proventos_do_banco, renda_fixa, renda_fixa_valores, renda_fixa_lancamentos, renda_fixa_conferidos, contas_do_banco, lancamentos_do_banco, categorias_escolhidas, limites_de_gasto, investimentos_desligados, negocios_da_corretora, posicoes_na_corretora, cache_externo RESTART IDENTITY CASCADE").update()
+        db.sql("TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, seeds_aplicadas, atualizacoes_do_claude, atualizacoes_automaticas, proventos_do_banco, renda_fixa, renda_fixa_valores, renda_fixa_lancamentos, renda_fixa_conferidos, taxas_dos_cofrinhos, contas_do_banco, lancamentos_do_banco, categorias_escolhidas, limites_de_gasto, investimentos_desligados, negocios_da_corretora, posicoes_na_corretora, cache_externo RESTART IDENTITY CASCADE").update()
         internet.recomecar()
         banco.recomecar()
     }

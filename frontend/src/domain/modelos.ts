@@ -162,7 +162,10 @@ export interface Aplicacao {
   pct: { dia: number; mes: number; ano: number; total: number } | null
   dias: { data: string; valor: number }[]
   desde: string
+  /** Só nos cofrinhos: a taxa de hoje. */
   percentualCdi: number | null
+  /** As que a pessoa informou, da mais antiga para a mais nova. Vazia num cofrinho: os 100% são suposição. */
+  taxas: { desde: string | null; percentual: number; limite: number | null }[]
   conferidoEm: string | null
 }
 export interface RendaFixa {
@@ -176,7 +179,8 @@ export interface RendaFixa {
   meses: { mes: string; valor: number }[]
   aplicacoes: Aplicacao[]
 }
-export interface ValorConferido { aplicacao: string; valor: number; percentualCdi: number }
+/** Só o que vier preenchido muda. Sem `desde`, a taxa vale desde o começo. */
+export interface CorrecaoDoCofrinho { aplicacao: string; valor: number | null; percentualCdi: number | null; limite: number | null; desde: string | null }
 export interface PrecosDoAtivo {
   datas: string[]
   precos: number[]

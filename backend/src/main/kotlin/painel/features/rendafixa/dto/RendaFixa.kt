@@ -26,10 +26,14 @@ data class Aplicacao(
     val dias: List<GanhoEmReais>,
     /** Desde quando os ganhos são contados. */
     val desde: LocalDate,
-    /** Só nos cofrinhos, que são calculados. */
+    /** Só nos cofrinhos, que são calculados: a taxa de hoje. */
     val percentualCdi: Double?,
+    /** As taxas que a pessoa informou, da mais antiga para a mais nova. Vazia num cofrinho: os 100% são suposição. */
+    val taxas: List<TaxaDoCofrinho>,
     val conferidoEm: LocalDate?,
 )
+/** [desde] null: desde o começo. O que passar de [limite] rende 100% do CDI. */
+data class TaxaDoCofrinho(val desde: LocalDate?, val percentual: Double, val limite: Double?)
 data class RendaFixa(
     /** false sem as chaves da Pluggy no .env. */
     val ligada: Boolean,
@@ -41,8 +45,13 @@ data class RendaFixa(
     val aplicacoes: List<Aplicacao>,
 )
 
-data class ValorConferido(
+/** O que a pessoa viu no app do banco. Só o que vier preenchido muda. */
+data class CorrecaoDoCofrinho(
     @field:Size(min = 1, max = 200) val aplicacao: String,
-    @field:DecimalMin("0") @field:DecimalMax("100000000") val valor: Double,
-    @field:DecimalMin("0") @field:DecimalMax("300") val percentualCdi: Double,
+    /** Quanto tem hoje. */
+    @field:DecimalMin("0") @field:DecimalMax("100000000") val valor: Double? = null,
+    @field:DecimalMin("0") @field:DecimalMax("300") val percentualCdi: Double? = null,
+    @field:DecimalMin("0.01") @field:DecimalMax("100000000") val limite: Double? = null,
+    /** A partir de quando a taxa vale. null: desde o começo, no lugar de todas as outras. */
+    val desde: LocalDate? = null,
 )

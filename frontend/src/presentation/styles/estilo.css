@@ -199,6 +199,7 @@ dialog .acoes { justify-content: end; }
 .tipo legend { float: left; margin-right: 1.25rem; color: var(--suave); }
 .campos { display: grid; grid-template-columns: 1fr 1fr; gap: .875rem; }
 .campos label { font-size: .875rem; display: grid; gap: .25rem; align-content: end; min-width: 0; }
+.campos.do-topo label { align-content: start; }
 .campos .largo { grid-column: 1 / -1; }
 .campos input, .campos select { font-size: 1rem; }
 

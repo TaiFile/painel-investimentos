@@ -157,7 +157,7 @@ test('a visão geral responde quanto ganhou, se valeu a pena, a renda e quem aju
 })
 
 test('rendimentos: mostra o que caiu, sem virar média por mês', async () => {
-  const p = { data: hojeEmSaoPaulo().slice(0, 8) + '01', ticker: 'FICT11', tipo: 'Rendimento' }
+  const p = { data: `${hojeEmSaoPaulo().slice(0, 8)}01`, ticker: 'FICT11', tipo: 'Rendimento' }
   servidor.use(http.get(`${A}/proventos`, () => HttpResponse.json([{ ...p, id: 1, valor: 2.5 }, { ...p, id: 2, valor: 14.5 }])))
   await abrir()
   const cartao = screen.getByRole('heading', { name: 'Rendimentos recebidos' }).closest('section')!
@@ -190,22 +190,37 @@ test('quanto cada ativo rendeu no dia', async () => {
 
 const rendaFixa = { ligada: true, total: 1500, dia: '2026-01-06', ganhoDia: 0.75, ganhoMes: 1.5, dias: [{ data: '2026-01-05', valor: 0.75 }, { data: '2026-01-06', valor: 0.75 }], meses: [{ mes: '2026-01', valor: 1.5 }],
   aplicacoes: [
-    { id: 't', tipo: 'titulo', instituicao: 'Corretora X', nome: 'Tesouro Selic 2031', taxa: 'Selic + 0,08% ao ano', vencimento: '2031-03-01', valor: 1000, em: '2026-01-06', dia: '2026-01-05', ganhoDia: 0.5, ganhoMes: 1, ganhoAno: 1, ganhoTotal: 1, pct: { dia: 0.05, mes: 0.1, ano: 0.1, total: 0.1 }, dias: [], desde: '2026-01-04', percentualCdi: null, conferidoEm: null },
-    { id: 'cofrinho:c:Viagem', tipo: 'cofrinho', instituicao: 'Banco X', nome: 'Cofrinho Viagem', taxa: null, vencimento: null, valor: 500, em: '2026-01-06', dia: '2026-01-06', ganhoDia: 0.25, ganhoMes: 0.5, ganhoAno: 0.5, ganhoTotal: 0.5, pct: null, dias: [], desde: '2026-01-04', percentualCdi: 100, conferidoEm: null }] }
+    { id: 't', tipo: 'titulo', instituicao: 'Corretora X', nome: 'Tesouro Selic 2031', taxa: 'Selic + 0,08% ao ano', vencimento: '2031-03-01', valor: 1000, em: '2026-01-06', dia: '2026-01-05', ganhoDia: 0.5, ganhoMes: 1, ganhoAno: 1, ganhoTotal: 1, pct: { dia: 0.05, mes: 0.1, ano: 0.1, total: 0.1 }, dias: [], desde: '2026-01-04', percentualCdi: null, taxas: [], conferidoEm: null },
+    { id: 'cofrinho:c:Viagem', tipo: 'cofrinho', instituicao: 'Banco X', nome: 'Cofrinho Viagem', taxa: null, vencimento: null, valor: 500, em: '2026-01-06', dia: '2026-01-06', ganhoDia: 0.25, ganhoMes: 0.5, ganhoAno: 0.5, ganhoTotal: 0.5, pct: null, dias: [], desde: '2026-01-04', percentualCdi: 100, taxas: [], conferidoEm: null }] }
 
-test('renda fixa: mostra onde está o dinheiro e corrige o cofrinho', async () => {
+test('renda fixa: mostra onde está o dinheiro, avisa da taxa suposta e corrige o cofrinho', async () => {
   let enviado: unknown
   servidor.use(http.get(`${A}/renda-fixa`, () => HttpResponse.json(rendaFixa)),
     http.post(`${A}/renda-fixa/conferidos`, async ({ request }) => { enviado = await request.json(); return new HttpResponse(null, { status: 204 }) }))
   const u = await abrir('#/renda-fixa')
   expect(await screen.findByText('Corretora X, Selic + 0,08% ao ano, vence em 01/03/2031')).toBeInTheDocument()
   expect(limpo(document.querySelector('.resumo-ganhos')!.textContent)).toBe('Você temR$ 1.500,00No dia 06/01+R$ 0,75Neste mês+R$ 1,50')
+  expect(screen.getByText('Banco X, 100% do CDI, suposto')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Corrigir Cofrinho Viagem' }))
-  await u.type(screen.getByLabelText('Quanto tem hoje'), '1.234,56')
+  const enviar = () => u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Corrigir Cofrinho Viagem' }))
+  await u.type(screen.getByLabelText(/do CDI/), 'cento')
+  await enviar()
+  expect(await screen.findByText(/Não entendi “cento”/)).toBeInTheDocument()
+  expect(enviado).toBeUndefined()
   await u.clear(screen.getByLabelText(/do CDI/))
   await u.type(screen.getByLabelText(/do CDI/), '120')
-  await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Corrigir Cofrinho Viagem' }))
-  await waitFor(() => expect(enviado).toEqual({ aplicacao: 'cofrinho:c:Viagem', valor: 1234.56, percentualCdi: 120 }))
+  await u.type(screen.getByLabelText(/Até que valor/), '10.000')
+  await enviar()
+  await waitFor(() => expect(enviado).toEqual({ aplicacao: 'cofrinho:c:Viagem', valor: null, percentualCdi: 120, limite: 10000, desde: null }))
+})
+
+test('renda fixa: mostra a taxa de hoje e a que ainda vai começar', async () => {
+  const taxas = [{ desde: null, percentual: 140, limite: 2000 }, { desde: '2999-01-01', percentual: 100, limite: null }]
+  servidor.use(http.get(`${A}/renda-fixa`, () => HttpResponse.json({ ...rendaFixa, aplicacoes: [{ ...rendaFixa.aplicacoes[1], percentualCdi: 140, taxas }] })))
+  await abrir('#/renda-fixa')
+  const item = (await screen.findByText('Cofrinho Viagem')).closest('li')!
+  expect(limpo(item.textContent)).toContain('Banco X, 140% do CDI até R$ 2.000,00, 100% do CDI a partir de 01/01/2999')
+  expect(item.textContent).not.toContain('não informa a taxa')
 })
 
 test('ativos: cartão com tudo de cada um, em ordem', async () => {

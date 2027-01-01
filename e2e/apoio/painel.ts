@@ -17,7 +17,7 @@ const sql: Sql = async (consulta, valores) => {
   await c.connect()
   try { await c.query(consulta, valores) } finally { await c.end() }
 }
-const limparBanco = () => sql('TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, atualizacoes_do_claude, atualizacoes_automaticas, proventos_do_banco, renda_fixa, contas_do_banco, categorias_escolhidas, limites_de_gasto, investimentos_desligados, negocios_da_corretora, posicoes_na_corretora RESTART IDENTITY CASCADE')
+const limparBanco = () => sql('TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, atualizacoes_do_claude, atualizacoes_automaticas, proventos_do_banco, renda_fixa, taxas_dos_cofrinhos, contas_do_banco, categorias_escolhidas, limites_de_gasto, investimentos_desligados, negocios_da_corretora, posicoes_na_corretora RESTART IDENTITY CASCADE')
 
 export const test = base.extend<{ bancoLimpo: void; sql: Sql; mcp: Mcp }>({
   sql: async ({}, usar) => { await usar(sql) },

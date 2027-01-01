@@ -47,8 +47,21 @@ class RendaFixaTest : Integracao() {
         assertEquals(204, chamar("POST", "/renda-fixa/conferidos", corrigir).status)
         atualizacao.rodar(aoLigar = true) // a próxima leitura não desfaz a correção
         aplicacao("cofrinho").let { assertEquals(listOf(2000.0, 120.0), listOf(it.path("valor").asDouble(), it.path("percentualCdi").asDouble())) }
-        for (errado in listOf(corrigir + ("aplicacao" to "c1"), corrigir + ("valor" to -1), corrigir + ("percentualCdi" to 999)))
+        // Só a taxa: o valor conferido continua. Com data, as outras taxas também.
+        val id = cofrinho.path("id").asString()
+        assertEquals(204, chamar("POST", "/renda-fixa/conferidos", mapOf("aplicacao" to id, "percentualCdi" to 100, "limite" to 5000, "desde" to "${hoje.plusDays(1)}")).status)
+        aplicacao("cofrinho").let {
+            assertEquals(listOf(2000.0, 120.0), listOf(it.path("valor").asDouble(), it.path("percentualCdi").asDouble()))
+            assertEquals(listOf(120.0, 100.0), it.path("taxas").toList().map { t -> t.path("percentual").asDouble() })
+            assertEquals("${hoje.plusDays(1)}" to 5000.0, it.path("taxas").get(1).let { t -> t.path("desde").asString() to t.path("limite").asDouble() })
+        }
+        // Sem data, vale desde o começo, no lugar de todas.
+        assertEquals(204, chamar("POST", "/renda-fixa/conferidos", mapOf("aplicacao" to id, "percentualCdi" to 120)).status)
+        assertEquals(1, aplicacao("cofrinho").path("taxas").size())
+        for (errado in listOf(corrigir + ("aplicacao" to "c1"), corrigir + ("valor" to -1), corrigir + ("percentualCdi" to 999), corrigir + ("limite" to 0), corrigir + ("desde" to "${hoje.plusYears(2)}"),
+            mapOf("aplicacao" to id), mapOf("aplicacao" to id, "valor" to 10, "limite" to 10)))
             assertEquals(400, chamar("POST", "/renda-fixa/conferidos", errado).status, "$errado")
+        assertEquals(2000.0, aplicacao("cofrinho").path("valor").asDouble())
 
         banco.investimentos = emptyList() // resgatou
         atualizacao.rodar(aoLigar = true)

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AtivoDetalhado, GanhoDetalhado } from '../../domain/regras.ts'
 import { hojeEmSaoPaulo } from '../../domain/regras.ts'
-import { dataCheia, dataCurta, decimal, mesAno, parte, pct, preco, qtd, useDinheiro } from '../formatters/formato.ts'
+import { dataCheia, dataCurta, mesAno, parte, pct, preco, qtd, taxaDe, useDinheiro } from '../formatters/formato.ts'
 import { MiniColunas } from './MiniColunas.tsx'
 import { Monograma } from './Monograma.tsx'
 import { Variacao } from './Variacao.tsx'
@@ -43,7 +43,7 @@ function Fatos({ a: { posicao: p, aplicacao: r, desde, recebido } }: { a: AtivoD
     ...(desde ? [['Primeira compra', dataCheia(desde)] as [string, ReactNode]] : []),
   ] : [
     ['Tipo', { titulo: 'Título', conta: 'Conta que rende', cofrinho: 'Cofrinho' }[r!.tipo]],
-    ...(r!.percentualCdi !== null ? [['Rende', `${decimal(r!.percentualCdi)}% do CDI`] as [string, ReactNode]] : r!.taxa ? [['Taxa', r!.taxa] as [string, ReactNode]] : []),
+    ...(taxaDe(r!, hojeEmSaoPaulo()) ? [[r!.tipo === 'cofrinho' ? 'Rende' : 'Taxa', taxaDe(r!, hojeEmSaoPaulo())] as [string, ReactNode]] : []),
     ...(r!.vencimento ? [['Vencimento', dataCheia(r!.vencimento)] as [string, ReactNode]] : []),
   ]
   return <dl className="parcelas">{linhas.map(([nome, valor]) => <div key={nome}><dt>{nome}</dt><dd>{valor}</dd></div>)}</dl>

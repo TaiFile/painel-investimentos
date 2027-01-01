@@ -7,10 +7,12 @@ import painel.features.rendafixa.dto.GanhoEmReais
 import painel.features.rendafixa.dto.GanhoMensal
 import painel.features.rendafixa.dto.Percentuais
 import painel.features.rendafixa.dto.RendaFixa
+import painel.features.rendafixa.dto.TaxaDoCofrinho
 import painel.features.rendafixa.dto.TipoAplicacao
 import painel.features.rendafixa.dto.TipoLancamento
 import painel.features.rendafixa.repository.LinhaAplicacao
 import painel.features.rendafixa.repository.LinhaLancamento
+import painel.features.rendafixa.repository.LinhaTaxa
 import painel.features.rendafixa.repository.LinhaValor
 import java.time.LocalDate
 import java.time.YearMonth
@@ -18,6 +20,9 @@ import kotlin.math.roundToLong
 
 private const val DIAS = 30
 private const val MESES = 12
+private const val SUPOSTO = 100.0
+/** A taxa que vale desde o começo do cofrinho. */
+val DESDE_SEMPRE: LocalDate = LocalDate.of(2000, 1, 1)
 
 /** [centavos] com frações: o ganho de um dia pode ser menor que um centavo. */
 class Andamento(val centavos: Double, val em: LocalDate, val desde: LocalDate, val ganhos: Map<LocalDate, Double>, /** Sobre quanto cada ganho rendeu. Vazio quando não se sabe. */ val bases: Map<LocalDate, Double> = emptyMap())
@@ -25,7 +30,7 @@ class Andamento(val centavos: Double, val em: LocalDate, val desde: LocalDate, v
 /** Função pura. [cdi]: o CDI acumulado, um ponto por dia útil. [precos]: o que o Tesouro publica, pelo id da aplicação. */
 fun montarRendaFixa(
     ligada: Boolean, aplicacoes: List<LinhaAplicacao>, valores: List<LinhaValor>, lancamentos: List<LinhaLancamento>, conferidos: List<LinhaValor>, cdi: List<Ponto>, hoje: LocalDate,
-    precos: Map<String, List<Ponto>> = emptyMap(),
+    precos: Map<String, List<Ponto>> = emptyMap(), taxas: List<LinhaTaxa> = emptyList(),
 ): RendaFixa {
     val prontas = aplicacoes.mapNotNull { a ->
         val v = valores.filter { it.aplicacao == a.id }
@@ -34,7 +39,7 @@ fun montarRendaFixa(
         val andamento = when (a.tipo) {
             TipoAplicacao.TITULO -> tituloPublicado(a, v, l, precos[a.id].orEmpty(), hoje) ?: titulo(v)
             TipoAplicacao.CONTA -> conta(v, l)
-            TipoAplicacao.COFRINHO -> cofrinho(l, conferido, cdi, a.percentualCdi, hoje)
+            TipoAplicacao.COFRINHO -> cofrinho(l, conferido, cdi, taxas.filter { it.aplicacao == a.id }, hoje)
         } ?: return@mapNotNull null
         Triple(a, andamento, conferido?.data)
     }
@@ -47,10 +52,12 @@ fun montarRendaFixa(
         dias = porDia.entries.toList().takeLast(DIAS).map { GanhoEmReais(it.key, reais(it.value)) },
         meses = porDia.keys.map { YearMonth.from(it) }.distinct().takeLast(MESES).map { GanhoMensal(it.toString(), reais(porDia.noMes(it))) },
         aplicacoes = prontas.map { (a, x, conferidoEm) ->
+            val dela = taxas.filter { it.aplicacao == a.id }.sortedBy { it.desde }
             Aplicacao(a.id, a.tipo.texto, a.instituicao, a.nome, a.taxa, a.vencimento, reais(x.centavos), x.em,
                 x.ganhos.keys.maxOrNull(), reais(x.ganhos.maxByOrNull { it.key }?.value ?: 0.0), reais(x.ganhos.noMes(mes)), reais(x.ganhos.filterKeys { it.year == hoje.year }.values.sum()), reais(x.ganhos.values.sum()),
                 x.percentuais(hoje), x.ganhos.toSortedMap().entries.toList().takeLast(DIAS).map { GanhoEmReais(it.key, reais(it.value)) }, x.desde,
-                a.percentualCdi.takeIf { a.tipo == TipoAplicacao.COFRINHO }, conferidoEm)
+                if (a.tipo == TipoAplicacao.COFRINHO) dela.em(hoje)?.percentual ?: SUPOSTO else null,
+                dela.map { t -> TaxaDoCofrinho(t.desde.takeIf { it != DESDE_SEMPRE }, t.percentual, t.limiteCentavos?.let(::paraReais)) }, conferidoEm)
         }.sortedByDescending { it.valor })
 }
 
@@ -91,18 +98,27 @@ private fun conta(valores: List<LinhaValor>, lancamentos: List<LinhaLancamento>)
     return Andamento(ultimo.centavos.toDouble(), ultimo.data, ganhos.keys.minOrNull() ?: ultimo.data, ganhos)
 }
 
-/** O banco só informa o que entrou e saiu. O rendimento é calculado pelo CDI, a partir do valor conferido ou do primeiro depósito. */
-fun cofrinho(lancamentos: List<LinhaLancamento>, conferido: LinhaValor?, cdi: List<Ponto>, percentual: Double, hoje: LocalDate): Andamento? {
-    val inicio = conferido?.data ?: lancamentos.firstOrNull()?.data ?: return null
+private fun List<LinhaTaxa>.em(dia: LocalDate) = filter { it.desde <= dia }.maxByOrNull { it.desde }
+
+/** O banco só informa o que entrou e saiu. O rendimento é calculado pelo CDI e pelas [taxas]; sem nenhuma, supõe 100%. No dia conferido, o saldo passa a ser o que a pessoa viu. */
+fun cofrinho(lancamentos: List<LinhaLancamento>, conferido: LinhaValor?, cdi: List<Ponto>, taxas: List<LinhaTaxa>, hoje: LocalDate): Andamento? {
+    val inicio = listOfNotNull(conferido?.data, lancamentos.minOfOrNull { it.data }).minOrNull() ?: return null
     val movimentos = lancamentos.groupBy { it.data }.mapValues { (_, l) -> l.sumOf { if (it.tipo == TipoLancamento.RETIRADA) -it.centavos else it.centavos }.toDouble() }
     // O valor conferido já inclui o que entrou naquele dia.
-    var saldo = conferido?.centavos?.toDouble() ?: movimentos.getValue(inicio)
+    fun fechar(dia: LocalDate, saldo: Double) = if (dia == conferido?.data) conferido.centavos.toDouble() else saldo + (movimentos[dia] ?: 0.0)
+    var saldo = fechar(inicio, 0.0)
     val rendeNoDia = cdi.zipWithNext().associate { (antes, p) -> p.data to p.nivel / antes.nivel - 1 }
     val ganhos = mutableMapOf<LocalDate, Double>()
     val bases = mutableMapOf<LocalDate, Double>()
     for (dia in generateSequence(inicio.plusDays(1)) { it.plusDays(1) }.takeWhile { it <= hoje }) {
-        rendeNoDia[dia]?.let { taxa -> val ganho = maxOf(saldo, 0.0) * taxa * percentual / 100; bases[dia] = maxOf(saldo, 0.0); ganhos[dia] = ganho; saldo += ganho }
-        saldo += movimentos[dia] ?: 0.0
+        rendeNoDia[dia]?.let { doCdi ->
+            val base = maxOf(saldo, 0.0)
+            val taxa = taxas.em(dia)
+            val comTaxa = minOf(base, taxa?.limiteCentavos?.toDouble() ?: base)
+            val ganho = doCdi * (comTaxa * (taxa?.percentual ?: SUPOSTO) / 100 + (base - comTaxa))
+            bases[dia] = base; ganhos[dia] = ganho; saldo += ganho
+        }
+        saldo = fechar(dia, saldo)
     }
     // Saiu mais do que os depósitos conhecidos: havia dinheiro antes do extrato.
     return Andamento(maxOf(saldo, 0.0), hoje, inicio, ganhos, bases)

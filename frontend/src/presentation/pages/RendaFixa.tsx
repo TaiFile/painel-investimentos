@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useRendaFixa } from '../../application/useMercado.ts'
-import type { Aplicacao, RendaFixa as Dados, ValorConferido } from '../../domain/modelos.ts'
+import type { Aplicacao, CorrecaoDoCofrinho, RendaFixa as Dados } from '../../domain/modelos.ts'
 import { hojeEmSaoPaulo, lerNumero } from '../../domain/regras.ts'
 import { Abas } from '../components/Abas.tsx'
 import { Ajuda } from '../components/Ajuda.tsx'
@@ -8,12 +8,12 @@ import { Cartao } from '../components/Cartao.tsx'
 import { ColunasDeGanho, type Passo } from '../components/ColunasDeGanho.tsx'
 import { Dialogo } from '../components/Dialogo.tsx'
 import { Variacao } from '../components/Variacao.tsx'
-import { dataCheia, dataCurta, decimal, useDinheiro } from '../formatters/formato.ts'
+import { dataCheia, dataCurta, decimal, proximasTaxas, taxaDe, useDinheiro } from '../formatters/formato.ts'
 
-type Conferir = (v: ValorConferido) => Promise<unknown>
+type Corrigir = (c: CorrecaoDoCofrinho) => Promise<unknown>
 
 /** Tesouro, contas que rendem e cofrinhos, lidos dos bancos da pessoa. */
-export function RendaFixa({ versao, conferir }: { versao: number; conferir: Conferir }) {
+export function RendaFixa({ versao, corrigir }: { versao: number; corrigir: Corrigir }) {
   const { dados: r, erro } = useRendaFixa(versao)
   const [aberto, setAberto] = useState<Aplicacao | null>(null)
   if (erro) return <p className="aviso" role="alert">{erro}</p>
@@ -31,7 +31,7 @@ export function RendaFixa({ versao, conferir }: { versao: number; conferir: Conf
       <ul className="aplicacoes">{r.aplicacoes.map(a => <Item key={a.id} a={a} dia={r.dia} corrigir={() => setAberto(a)} />)}</ul>
       <p className="fontes">Valores antes do imposto de renda, a não ser quando o banco já desconta.</p>
     </Cartao>
-    {aberto && <Corrigir a={aberto} conferir={conferir} aoFechar={() => setAberto(null)} />}
+    {aberto && <CorrigirCofrinho a={aberto} corrigir={corrigir} aoFechar={() => setAberto(null)} />}
   </>
 }
 
@@ -44,7 +44,7 @@ function Resumo({ r }: { r: Dados }) {
       <div className="controles">
         <div className="com-ajuda">
           <h2>Quanto rendeu</h2>
-          <Ajuda sobre="este rendimento">Conta: o que o banco creditou. Tesouro: quanto o preço oficial mudou, então pode cair em alguns dias. O de cada dia sai no dia útil seguinte. Cofrinho: calculado pelo CDI. Depósitos e retiradas não contam.</Ajuda>
+          <Ajuda sobre="este rendimento">Conta: o que o banco creditou. Tesouro: quanto o preço oficial mudou, então pode cair em alguns dias. O de cada dia sai no dia útil seguinte. Cofrinho: calculado pelo CDI e pela taxa que você informar, porque o banco não conta nenhum dos dois. Depósitos e retiradas não contam.</Ajuda>
         </div>
         {r.dias.length > 0 && <Abas<Passo> rotulo="Rendimento por" valor={passo} aoMudar={setPasso} opcoes={[{ nome: 'Por dia', valor: 'dia' }, { nome: 'Por mês', valor: 'mes' }]} />}
       </div>
@@ -63,12 +63,14 @@ function Resumo({ r }: { r: Dados }) {
 function Item({ a, dia, corrigir }: { a: Aplicacao; dia: string | null; corrigir: () => void }) {
   const { reais, comSinal } = useDinheiro()
   const cofrinho = a.percentualCdi !== null
+  const hoje = hojeEmSaoPaulo()
+  const semTaxa = cofrinho && a.taxas.length === 0
   return (
     <li>
       <div>
         <b>{a.nome}</b>
-        <small>{[a.instituicao, cofrinho ? `${decimal(a.percentualCdi!)}% do CDI` : a.taxa, a.vencimento && `vence em ${dataCheia(a.vencimento)}`].filter(Boolean).join(', ')}</small>
-        {cofrinho && <small className={a.conferidoEm ? '' : 'conferir'}>{a.conferidoEm ? `Calculado a partir do valor de ${dataCheia(a.conferidoEm)}. ` : 'Valor calculado. Confira no app do banco. '}
+        <small>{[a.instituicao, taxaDe(a, hoje), ...proximasTaxas(a, hoje), a.vencimento && `vence em ${dataCheia(a.vencimento)}`].filter(Boolean).join(', ')}</small>
+        {cofrinho && <small className={semTaxa ? 'conferir' : ''}>{semTaxa ? 'O banco não informa a taxa. Veja no app dele e corrija. ' : a.conferidoEm ? `Calculado a partir do valor de ${dataCheia(a.conferidoEm)}. ` : 'Valor calculado pela taxa. '}
           <button className="mais" onClick={corrigir} aria-label={`Corrigir ${a.nome}`}>Corrigir</button></small>}
       </div>
       <div className="num">
@@ -80,14 +82,25 @@ function Item({ a, dia, corrigir }: { a: Aplicacao; dia: string | null; corrigir
   )
 }
 
-function Corrigir({ a, conferir, aoFechar }: { a: Aplicacao; conferir: Conferir; aoFechar: () => void }) {
+/** null em branco. O que não é número avisa, em vez de ser ignorado. */
+function numeroOuNada(f: FormData, campo: string) {
+  const texto = String(f.get(campo)).trim()
+  if (!texto) return null
+  const n = lerNumero(texto)
+  if (!Number.isFinite(n)) throw new Error(`Não entendi “${texto}”. Use só números, como 1.234,56.`)
+  return n
+}
+
+function CorrigirCofrinho({ a, corrigir, aoFechar }: { a: Aplicacao; corrigir: Corrigir; aoFechar: () => void }) {
   return (
-    <Dialogo titulo={`Corrigir ${a.nome}`} ajuda="Copie do app do banco. Depósitos e retiradas seguintes entram sozinhos." aoFechar={aoFechar}
-      enviar={f => conferir({ aplicacao: a.id, valor: lerNumero(String(f.get('valor'))), percentualCdi: lerNumero(String(f.get('percentual'))) })}>
+    <Dialogo titulo={`Corrigir ${a.nome}`} ajuda="Copie do app do banco e preencha só o que quer mudar. O histórico é recalculado." aoFechar={aoFechar}
+      enviar={async f => corrigir({ aplicacao: a.id, percentualCdi: numeroOuNada(f, 'percentual'), limite: numeroOuNada(f, 'limite'), desde: String(f.get('desde')) || null, valor: numeroOuNada(f, 'valor') })}>
       {() => (
-        <div className="campos">
-          <label>Quanto tem hoje<input name="valor" required inputMode="decimal" placeholder="0,00" autoComplete="off" /></label>
-          <label>Rende quanto do CDI, em %<input name="percentual" required inputMode="decimal" defaultValue={decimal(a.percentualCdi!)} autoComplete="off" /></label>
+        <div className="campos do-topo">
+          <label>Taxa, em % do CDI<input name="percentual" inputMode="decimal" placeholder={`Agora: ${decimal(a.percentualCdi!)}`} autoComplete="off" /></label>
+          <label>Até que valor, em R$<input name="limite" inputMode="decimal" placeholder="Sem limite" autoComplete="off" /><small>O que passar rende 100%.</small></label>
+          <label>A partir de<input type="date" name="desde" /><small>Em branco, vale desde o começo.</small></label>
+          <label>Quanto tem hoje<input name="valor" inputMode="decimal" placeholder="Opcional" autoComplete="off" /></label>
         </div>
       )}
     </Dialogo>

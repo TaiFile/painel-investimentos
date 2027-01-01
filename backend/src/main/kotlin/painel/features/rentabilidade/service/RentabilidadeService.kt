@@ -11,7 +11,6 @@ import painel.features.rendafixa.dto.TipoAplicacao
 import painel.features.rendafixa.repository.LinhaAplicacao
 import painel.features.rendafixa.service.HistoricoRendaFixa
 import painel.features.rendafixa.service.RendaFixaService
-import painel.features.rendafixa.service.cofrinho
 import painel.features.rendafixa.service.noTesouro
 import painel.features.rentabilidade.dto.RespostaRentabilidade
 import java.time.Clock
@@ -38,7 +37,7 @@ class RentabilidadeService(
         val doTesouro = rendaFixa.precosDoTesouro()
         val semPreco = mutableListOf<String>()
         val partes = aplicacoes.mapNotNull { a ->
-            if (a.tipo == TipoAplicacao.COFRINHO) return@mapNotNull parteCofrinho(a, historico, cdi)
+            if (a.tipo == TipoAplicacao.COFRINHO) return@mapNotNull historico.cofrinho(a, cdi, hoje)?.let(::ParteCofrinho)
             val publicado = doTesouro?.de(a)
             if (noTesouro(a) != null && publicado == null) { semPreco += a.nome; return@mapNotNull null }
             parteTitulo(a, historico, publicado)
@@ -46,15 +45,11 @@ class RentabilidadeService(
         return RespostaRentabilidade(montarRentabilidade(listOfNotNull(bolsa) + partes, cdi, hoje), tickers.filter { it !in precos }.sorted() + semPreco)
     }
 
-    private fun parteCofrinho(a: LinhaAplicacao, h: HistoricoRendaFixa, cdi: List<Ponto>) =
-        cofrinho(h.lancamentos.filter { it.aplicacao == a.id }, h.conferidos.find { it.aplicacao == a.id }, cdi, a.percentualCdi, hoje)?.let(::ParteCofrinho)
-
     /** Sem preço publicado, como em um CDB, vale o que o banco informou em cada leitura. */
     private fun parteTitulo(a: LinhaAplicacao, h: HistoricoRendaFixa, publicado: List<Ponto>?): Parte? {
         val valores = h.valores.filter { it.aplicacao == a.id && it.quantidade != null }
         val ultimo = valores.lastOrNull() ?: return null
-        val lidos = valores.map { Ponto(it.data, paraReais(it.centavos) / it.quantidade!!) }
         val desde = a.historicoDesde?.takeIf { publicado != null } ?: valores.first().data
-        return ParteTitulo(ultimo.quantidade!!, paraReais(ultimo.centavos), h.lancamentos.filter { it.aplicacao == a.id }, publicado ?: lidos, desde)
+        return ParteTitulo(ultimo.quantidade!!, paraReais(ultimo.centavos), h.lancamentos.filter { it.aplicacao == a.id }, publicado ?: h.precosLidos(a), desde)
     }
 }

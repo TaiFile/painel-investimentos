@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Aplicacao, Posicao } from '../../domain/modelos.ts'
-import { dataCurta, decimal, mesAno, pct, preco, qtd, useDinheiro } from '../formatters/formato.ts'
+import { hojeEmSaoPaulo } from '../../domain/regras.ts'
+import { dataCurta, mesAno, pct, preco, qtd, taxaDe, useDinheiro } from '../formatters/formato.ts'
 import { Monograma } from './Monograma.tsx'
 import { Variacao } from './Variacao.tsx'
 
@@ -55,7 +56,7 @@ function LinhaRendaFixa({ a }: { a: Aplicacao }) {
   return (
     <tr>
       <th scope="row"><a className="ativo" href="#/renda-fixa"><Monograma ticker={a.nome} /><span><b>{a.nome}</b><small>{TIPO[a.tipo]}, {a.instituicao}</small></span></a></th>
-      <td><small>{a.percentualCdi !== null ? `${decimal(a.percentualCdi)}% do CDI` : a.taxa}</small></td>
+      <td><small>{taxaDe(a, hojeEmSaoPaulo())}</small></td>
       <td>{reais(a.valor)}</td>
       <td><Variacao n={a.ganhoTotal}>{comSinal(a.ganhoTotal)}</Variacao><small>desde {mesAno(a.desde)}</small></td>
     </tr>
