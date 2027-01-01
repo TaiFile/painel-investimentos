@@ -19,6 +19,7 @@ Backend, em `backend/src/main/kotlin/painel/`:
 | `features/gastos/` | entradas, gastos e o que foi guardado, lidos do extrato da conta e do cartão | `GET /gastos`, `POST /gastos/categorias`, `POST /gastos/limites` |
 | `features/investimentos/` | quais investimentos entram nas contas do painel | `GET /investimentos`, `POST /investimentos/escolhas` |
 | `features/rentabilidade/` | quanto a bolsa, os títulos e os cofrinhos renderam, contra o CDI | `GET /rentabilidade` |
+| `features/comparativo/` | o mesmo dinheiro em cada investimento da pessoa e em cada índice | `GET /comparativo` |
 | `features/corretora/` | compras e vendas informadas pela corretora, e o que não bate com o painel | `GET /corretora/diferencas` |
 | `features/meudia/` | resumo do dia e pontos de atenção | `GET /meu-dia` |
 | `features/importacaob3/` | leitura do extrato da B3 | `POST /importacao-b3` |
@@ -79,6 +80,7 @@ Backend, em `backend/src/main/kotlin/painel/`:
 - **Rentabilidade** (`MontarRentabilidade.kt`): junta o rendimento de cada dia, sobre o que havia no dia, dos últimos 12 meses. Depositar ou resgatar não muda o %.
   - **Entra**: bolsa, títulos e cofrinhos. **Fica de fora**: saldo em conta, o que está desligado e o título que já venceu ou foi vendido por inteiro.
   - **Título do Tesouro**: preço publicado pelo Tesouro Nacional vezes a quantidade de cada dia, que é a de hoje desfazendo as compras e vendas informadas pelo banco. Outro título, como um CDB, conta a partir da primeira leitura.
+- **Comparativo** (botão em Ativos): uma simulação, com um depósito só. O back manda quanto cada um rendeu em cada data; valor, percentual do CDI e diferenças são contas da página (`compararDesde`, em `domain/calculadoras.ts`). Todos começam no primeiro dia em que todos os escolhidos têm dados. Ativo da bolsa usa o preço ajustado, com os rendimentos reinvestidos; o título do Tesouro tem 13 meses de preços.
 - **Gastos** (`Classificar.kt` e `MontarGastos.kt`): os lançamentos ficam gravados. Cada leitura troca o último ano e mantém o que é mais antigo.
   - **Entrou**: tudo o que chega na conta, mesmo de outro banco da própria pessoa. O que ela manda de volta para esses bancos desconta.
   - **Gastou**: compras na conta e no cartão, na data da compra. Pagar a fatura não conta de novo. Estorno desconta, e compra devolvida por inteiro some.

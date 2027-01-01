@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { liderancas, garantiaPeloNome, mudarCenario, pontoDeVirada, testarCenarios } from '../../src/domain/analise-renda-fixa.ts'
-import { aliquotaRegressiva, compararRendaFixa, constante, evolucao, longoPrazo, mediaAoAno, renderRendaFixa } from '../../src/domain/calculadoras.ts'
+import { aliquotaRegressiva, compararDesde, compararRendaFixa, comPercentual, constante, evolucao, longoPrazo, mediaAoAno, mesesAntes, renderRendaFixa } from '../../src/domain/calculadoras.ts'
 import { projetarFocus } from '../../src/domain/projecao.ts'
 import { afastar, escalaComum, escalaDeRendimento } from '../../src/domain/escala.ts'
 
@@ -134,4 +134,28 @@ describe('análise da renda fixa', () => {
   test('juros não ficam negativos', () => { expect(Math.min(...mudarCenario(caindo, -20, -20).cdi)).toBe(0) })
   test.each([['CDB do banco', 'fgc'], ['LCI ou LCA', 'fgc'], ['Tesouro IPCA+', 'tesouro'], ['Debênture da empresa', 'sem'], ['CRI', 'sem'], ['Investimento 4', 'desconhecida']])('garantia de %s: %s', (nome, g) => { expect(garantiaPeloNome(nome)).toBe(g) })
   test('valores em reais usam sempre a régua comum', () => { expect(escalaComum([0, 5000])).toMatchObject({ proporcional: false, marcas: [0, 2000, 4000] }) })
+})
+
+const opcao = (id: string, niveis: (number | null)[], ate = '2026-01-04') => ({ id, nome: id.toUpperCase(), detalhe: '', ate, niveis })
+const dias = ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04']
+
+test('comparativo: todos começam no dia em que o último passou a ter dados', () => {
+  const r = compararDesde(dias, [opcao('a', [1, 2, 2, 3]), opcao('b', [null, 1, 1, 1.2])], 1000)
+  expect(r.datas).toEqual(dias.slice(1))
+  expect(r.linhas.map(l => [l.id, Math.round(l.final), Math.round(l.ganho), Math.round(l.pct)])).toEqual([['a', 1500, 500, 50], ['b', 1200, 200, 20]])
+  expect(r.seguraram).toEqual(['B'])
+  expect(compararDesde(dias, [opcao('a', [1, 1, 1, 1])], 1000).seguraram).toEqual([])
+})
+
+test('comparativo: índice atrasado usa o último dado, e o que não saiu no período fica fora', () => {
+  const atrasado = opcao('ipca', [1, 1.01, null, null], '2026-01-02')
+  expect(compararDesde(dias, [atrasado], 100).linhas[0].final).toBeCloseTo(101)
+  const r = compararDesde(dias, [atrasado, opcao('b', [null, 1, 1, 1.2])], 100)
+  expect([r.linhas.map(l => l.id), r.semDado]).toEqual([['b'], ['IPCA']])
+  expect(compararDesde(dias, [opcao('novo', [null, null, null, 1])], 100).linhas).toEqual([])
+})
+
+test('comparativo: percentual do CDI e datas em meses', () => {
+  expect(comPercentual([null, 1, 1.0005 ** 252], 120)[2]).toBeCloseTo((1 + 0.0005 * 1.2) ** 252, 4)
+  expect([mesesAntes('2026-12-31', 1), mesesAntes('2026-03-31', 1), mesesAntes('2026-01-15', 12), mesesAntes('2026-12-31', 12)]).toEqual(['2026-11-30', '2026-02-28', '2025-01-15', '2025-12-31'])
 })

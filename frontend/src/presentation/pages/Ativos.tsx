@@ -1,3 +1,4 @@
+import { Scale } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useGanhos, useRendaFixa } from '../../application/useMercado.ts'
 import { useSalvo } from '../../application/useSalvo.ts'
@@ -48,6 +49,7 @@ export function Ativos({ posicoes, versao, vazia = null }: { posicoes: Posicao[]
   return <>
     {rendaFixa.erro && <p className="aviso" role="alert">Sem a renda fixa agora: {rendaFixa.erro}</p>}
     <AvisoDaCorretora versao={versao} />
+    <a className="botao discreto" href="#/comparativo"><Scale aria-hidden="true" />Comparativo</a>
     <CartaoGanhos consulta={ganhos} rendaFixa={aplicacoes.length ? rendaFixa.dados! : undefined} />
     {posicoes.length > 0 && <CartaoEvolucao versao={versao} titulo={aplicacoes.length ? 'Evolução da bolsa' : undefined} />}
     <section className="secao">

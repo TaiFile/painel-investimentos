@@ -61,6 +61,11 @@ fun montarRendaFixa(
         }.sortedByDescending { it.valor })
 }
 
+/** Quanto valeria uma unidade que só rendeu, sem depósitos nem retiradas. Começa em 100. */
+fun Andamento.niveis(): List<Ponto> = ganhos.keys.sorted().runningFold(Ponto(desde, 100.0)) { antes, d ->
+    Ponto(d, antes.nivel * (1 + (bases[d]?.takeIf { it > 0 }?.let { ganhos.getValue(d) / it } ?: 0.0)))
+}
+
 private fun Andamento.percentuais(hoje: LocalDate): Percentuais? {
     if (bases.isEmpty()) return null
     fun entre(dias: Collection<LocalDate>) = (dias.fold(1.0) { nivel, d -> bases[d]?.takeIf { it > 0 }?.let { nivel * (1 + ganhos.getValue(d) / it) } ?: nivel } - 1) * 100

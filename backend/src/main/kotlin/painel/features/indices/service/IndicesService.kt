@@ -42,7 +42,7 @@ class IndicesService(private val fontes: Fontes, private val ativos: AtivosServi
         "pct", "em 12 meses", "mercado") { acumularPorMes(sgs(433, hoje.minusMonths(122))) }
     val ibovespa = yahoo("ibovespa", "Ibovespa", "As ações mais negociadas da bolsa brasileira. Quando dizem que a bolsa subiu, é dele que estão falando.", "^BVSP", "pontos", unidade = "pontos")
 
-    private val mercado = listOf(
+    val mercado = listOf(
         selic, cdi, ipca, ibovespa,
         yahoo("ibrx100", "IBrX 100", "As 100 ações mais negociadas da bolsa brasileira. O preço é o do BRAX11, fundo que segue o índice.", "BRAX11.SA", "cota do BRAX11"),
         yahoo("ifix", "IFIX", "Os principais fundos imobiliários da bolsa. O preço é o do XFIX11, fundo que segue uma versão do índice com os mais negociados.", "XFIX11.SA", "cota do XFIX11"),

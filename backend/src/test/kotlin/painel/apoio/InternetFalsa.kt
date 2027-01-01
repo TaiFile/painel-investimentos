@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.CopyOnWriteArrayList
 
 private val BR = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+// Como no painel: em UTC, à noite já seria amanhã.
 private fun hoje() = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
 private fun LocalDate.segundos() = atStartOfDay(ZoneOffset.UTC).toEpochSecond()
 

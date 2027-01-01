@@ -12,6 +12,7 @@ import { StatusAtualizacao } from './components/StatusAtualizacao.tsx'
 import { ValoresEscondidos } from './formatters/formato.ts'
 import { Moldura, PAGINAS } from './layout/Moldura.tsx'
 import { Ativos } from './pages/Ativos.tsx'
+import { Comparativo } from './pages/Comparativo.tsx'
 import { Configuracoes } from './pages/Configuracoes.tsx'
 import { DetalheDoAtivo } from './pages/DetalheDoAtivo.tsx'
 import { Ferramentas } from './pages/Ferramentas.tsx'
@@ -22,7 +23,7 @@ import { RendaFixa } from './pages/RendaFixa.tsx'
 import { VisaoGeral } from './pages/VisaoGeral.tsx'
 
 /** Páginas que não estão no menu. */
-const OUTRAS = [{ id: 'movimentacoes', nome: 'Movimentações' }, { id: 'configuracoes', nome: 'Configurações' }]
+const OUTRAS = [{ id: 'comparativo', nome: 'Comparativo' }, { id: 'movimentacoes', nome: 'Movimentações' }, { id: 'configuracoes', nome: 'Configurações' }]
 
 export function App() {
   const { dados, erro, versao, recarregar, diaAnterior, proximoDia, verDia, acoes } = usePainel()
@@ -42,12 +43,13 @@ export function App() {
   const { painel, operacoes, proventos } = dados
 
   // Estas não dependem da carteira nem do dia escolhido.
-  const semCarteira = ['noticias', 'ferramentas', 'renda-fixa', 'gastos', 'configuracoes'].includes(atual.id)
+  const semCarteira = ['noticias', 'ferramentas', 'renda-fixa', 'gastos', 'configuracoes', 'comparativo'].includes(atual.id)
   const conteudo = () => {
     if (atual.id === 'noticias') return <Noticias temCarteira={painel.posicoes.length > 0} />
     if (atual.id === 'ferramentas') return <Ferramentas aberta={rota.parametro} />
     if (atual.id === 'renda-fixa') return <RendaFixa versao={versao} corrigir={acoes.corrigirCofrinho} />
     if (atual.id === 'configuracoes') return <Configuracoes versao={versao} nome={nome} mudarNome={setNome} escolher={acoes.escolherInvestimento} />
+    if (atual.id === 'comparativo') return <Comparativo versao={versao} />
     if (atual.id === 'gastos') return <Gastos versao={versao} />
     if (atual.id === 'movimentacoes' && operacoes.length) return <Movimentacoes operacoes={operacoes} proventos={proventos} posicoes={painel.posicoes} acoes={acoes} />
     if (atual.id === 'ativos' && rota.parametro) return <DetalheDoAtivo ticker={rota.parametro} versao={versao} painel={painel} acoes={acoes} />
@@ -78,7 +80,7 @@ export function App() {
 
   return (
     <ValoresEscondidos.Provider value={pref.escondido}>
-      <Moldura pagina={atual.id === 'movimentacoes' ? '' : atual.id} titulo={atual.id === 'ativos' && rota.parametro ? rota.parametro : atual.nome} data={semCarteira ? null : painel.data}
+      <Moldura pagina={atual.id === 'movimentacoes' ? '' : atual.id === 'comparativo' ? 'ativos' : atual.id} titulo={atual.id === 'ativos' && rota.parametro ? rota.parametro : atual.nome} data={semCarteira ? null : painel.data}
         anterior={diaAnterior ? () => verDia(diaAnterior) : undefined} proximo={proximoDia ? () => verDia(proximoDia) : undefined}
         escondido={pref.escondido} alternarValores={pref.alternarValores} escuro={pref.tema === 'escuro'} alternarTema={pref.alternarTema}
         nome={nome} registrar={() => setFormulario(true)} status={<StatusAtualizacao a={atualizacoes} />}

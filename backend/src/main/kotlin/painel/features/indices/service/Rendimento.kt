@@ -17,10 +17,10 @@ data class Rendimento(val valores: List<Double?>, val variacaoPct: Double, val d
 /** Datas iguais para todos, para os gráficos ficarem lado a lado. A última é sempre hoje. */
 fun datasDoPeriodo(hoje: LocalDate, periodo: Periodo) = datasEntre(hoje.minusMonths(periodo.meses), hoje)
 
-fun datasEntre(inicio: LocalDate, hoje: LocalDate): List<LocalDate> {
+fun datasEntre(inicio: LocalDate, hoje: LocalDate, maximo: Long = MAX_PONTOS): List<LocalDate> {
     val dias = DAYS.between(inicio, hoje)
     if (dias <= 0) return listOf(hoje)
-    val passos = minOf(dias, MAX_PONTOS)
+    val passos = minOf(dias, maximo)
     return (0..passos).map { inicio.plusDays(Math.round(dias * it / passos.toDouble())) }
 }
 

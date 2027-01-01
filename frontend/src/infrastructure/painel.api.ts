@@ -1,6 +1,6 @@
 // Único arquivo que conhece os endereços do back.
 import type {
-  Atualizacoes, Comparacao, CorrecaoDoCofrinho, DetalheAtivo, Diferenca, Evolucao, Focus, Gastos, Indices, Investimento, MeuDia, Noticias, NovaOperacao, NovoProvento, Operacao, Painel, PeriodoEvolucao, PeriodoIndices, PrecosDoAtivo, Provento, RendaFixa, RespostaGanhos, RespostaRentabilidade, ResultadoImportacao, Taxas,
+  Atualizacoes, Comparacao, Comparativo, CorrecaoDoCofrinho, DetalheAtivo, Diferenca, Evolucao, Focus, Gastos, Indices, Investimento, MeuDia, Noticias, NovaOperacao, NovoProvento, Operacao, Painel, PeriodoEvolucao, PeriodoIndices, PrecosDoAtivo, Provento, RendaFixa, RespostaGanhos, RespostaRentabilidade, ResultadoImportacao, Taxas,
 } from '../domain/modelos.ts'
 import { pedir } from './http.ts'
 
@@ -20,6 +20,7 @@ export const painelApi = {
   comparacao: (data: string) => pedir<{ comparacao: Comparacao | null }>(`/comparacao?data=${data}`),
   evolucao: (periodo: PeriodoEvolucao, ticker = '', comparar = '') =>
     pedir<Evolucao>(`/evolucao?${new URLSearchParams({ periodo, ...(ticker && { ticker }), ...(comparar && { comparar }) })}`),
+  comparativo: (desde: string) => pedir<Comparativo>(`/comparativo?desde=${desde}`),
   rendaFixa: () => pedir<RendaFixa>('/renda-fixa'),
   corrigirCofrinho: (c: CorrecaoDoCofrinho) => pedir<void>('/renda-fixa/conferidos', enviar(c)),
   diferencas: () => pedir<Diferenca[]>('/corretora/diferencas'),

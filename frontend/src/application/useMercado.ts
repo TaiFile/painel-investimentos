@@ -7,6 +7,7 @@ export const useComparacao = (data: string, versao: number) => useConsulta(() =>
 export const useAtualizacoes = (versao: number) => useConsulta(painelApi.atualizacoes, String(versao)).dados
 export const useEvolucao = (periodo: PeriodoEvolucao, ticker: string, comparar: string, versao: number) =>
   useConsulta(() => painelApi.evolucao(periodo, ticker, comparar), `${periodo}|${ticker}|${comparar}|${versao}`)
+export const useComparativo = (desde: string, versao: number) => useConsulta(() => painelApi.comparativo(desde), `${desde}|${versao}`)
 export const useRendaFixa = (versao: number) => useConsulta(painelApi.rendaFixa, String(versao))
 export const useRentabilidade = (versao: number) => useConsulta(painelApi.rentabilidade, String(versao))
 export const useDiferencas = (versao: number) => useConsulta(painelApi.diferencas, String(versao)).dados

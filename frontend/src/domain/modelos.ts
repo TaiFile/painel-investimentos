@@ -271,3 +271,15 @@ export type PeriodoRentabilidade = '1m' | '6m' | 'ano' | '12m'
 
 /** O painel e a corretora não concordam sobre quanto a pessoa tem. `em`: a que dia a corretora se refere. */
 export interface Diferenca { ticker: string; noPainel: number; naCorretora: number; em: string }
+
+/** Um investimento da pessoa ou um índice, no comparativo. */
+export interface LinhaDoComparativo {
+  id: string
+  nome: string
+  detalhe: string
+  /** O último dado. O IPCA sai com atraso. */
+  ate: string
+  /** Quanto valeria o que valia 1 no primeiro dado. null antes dele e depois do último. */
+  niveis: (number | null)[]
+}
+export interface Comparativo { datas: string[]; investimentos: LinhaDoComparativo[]; indices: LinhaDoComparativo[]; semDados: string[] }

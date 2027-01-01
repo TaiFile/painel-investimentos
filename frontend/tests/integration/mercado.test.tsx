@@ -263,3 +263,35 @@ test('renda fixa: com um investimento só, não compara com ninguém', async () 
   expect(screen.getByText('Confira se tem a garantia do FGC e quem é o emissor.')).toBeInTheDocument()
   expect(screen.queryByText('rende mais')).not.toBeInTheDocument()
 })
+
+const comparavel = (id: string, nome: string, niveis: (number | null)[], ate = '2026-01-06') => ({ id, nome, detalhe: '', ate, niveis })
+const comparativo = { datas: ['2025-01-06', '2025-07-06', '2026-01-06'], semDados: ['CDB X'],
+  investimentos: [comparavel('EXMP3', 'EXMP3', [1, 1.1, 1.3]), comparavel('cofrinho:c:Viagem', 'Cofrinho Viagem', [null, 1, 1.05])],
+  indices: [comparavel('cdi', 'CDI', [1, 1.06, 1.13]), comparavel('ipca', 'IPCA', [1, 1.04, null], '2025-11-30'), comparavel('ouro', 'Ouro', [1, 1, 2])] }
+
+test('comparativo: simula o mesmo dinheiro, muda a taxa do CDI e a escolha', async () => {
+  const pedidos: (string | null)[] = []
+  servidor.use(http.get(`${A}/comparativo`, ({ request }) => { pedidos.push(new URL(request.url).searchParams.get('desde')); return HttpResponse.json(comparativo) }))
+  const u = await abrir('#/comparativo')
+  const tabela = async () => limpo((await screen.findByRole('table', { name: 'Quanto cada um teria virado' })).querySelector('tbody')!.textContent)
+  // Com o cofrinho, todos começam quando ele começou.
+  expect(await tabela()).toContain('EXMP3R$ 1.181,82+18,18%+R$ 115,78')
+  expect(screen.getByText(/Cofrinho Viagem só tem dados desde 06\/07\/2025/)).toBeInTheDocument()
+  expect(screen.getByText('Sem dados para comparar: CDB X.')).toBeInTheDocument()
+
+  await u.click(screen.getByRole('button', { name: 'Cofrinho Viagem' }))
+  expect(await tabela()).toBe('EXMP3R$ 1.300,00+30,00%+R$ 170,00CDIR$ 1.130,00+13,00%–IPCAaté 30/11/2025R$ 1.040,00+4,00%−R$ 90,00')
+  await trocar(u, screen.getByLabelText(/^CDI rendendo/), '120')
+  await trocar(u, screen.getByLabelText(/^Se eu tivesse colocado/), '2.000')
+  expect(await tabela()).toContain('120% do CDIR$ 2.315,')
+  await u.selectOptions(screen.getByLabelText('Comparar com'), 'ipca')
+  expect(screen.getByRole('columnheader', { name: 'Contra IPCA' })).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: '6 meses' }))
+  await waitFor(() => expect(pedidos).toHaveLength(2))
+
+  // Lembra do que foi escolhido.
+  await reabrir('#/comparativo')
+  expect(await screen.findByRole('button', { name: 'Cofrinho Viagem' })).toHaveAttribute('aria-pressed', 'false')
+  await trocar(u, screen.getByLabelText(/^Se eu tivesse colocado/), '')
+  expect(screen.getByRole('alert')).toHaveTextContent('Informe quanto dinheiro comparar')
+})

@@ -211,6 +211,16 @@ dialog .acoes { justify-content: end; }
 .escondido { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Ferramentas e notícias */
+.a-comparar { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: .375rem; }
+.a-comparar legend { padding: 0; margin-bottom: .375rem; font-size: .875rem; color: var(--suave); }
+.a-comparar button { display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; padding: .25rem .625rem; border: 1px solid var(--linha); border-radius: 8px; background: none; color: inherit; font-size: .875rem; text-align: left; }
+.a-comparar button:hover:enabled { background: var(--realce); }
+.a-comparar button:disabled { opacity: .5; cursor: default; }
+.a-comparar button::before, .com-cor::before { content: ''; flex: none; width: .625rem; height: .625rem; border-radius: 3px; background: var(--cor, var(--linha)); }
+.a-comparar [aria-pressed=true] { border-color: var(--cor); background: var(--realce); font-weight: 600; }
+.com-cor { display: inline-flex; align-items: baseline; gap: .5rem; }
+.contra-qual select { width: auto; }
+.contra-qual { white-space: nowrap; display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; color: var(--suave); }
 .grade-calculadora { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: 1rem; align-items: start; }
 .campos.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 details summary { cursor: pointer; font-weight: 500; }

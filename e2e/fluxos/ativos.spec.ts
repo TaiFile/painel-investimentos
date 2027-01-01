@@ -40,3 +40,16 @@ test('os cartões mostram cada ativo por completo', async ({ page }) => {
   await page.reload()
   await expect(exmp3).toBeVisible()
 })
+
+test('o comparativo abre pelos ativos e lembra da simulação', async ({ page }) => {
+  await page.route('**/api/comparativo*', r => r.fulfill({ json: { datas: ['2025-01-06', '2026-01-06'], semDados: [],
+    investimentos: [{ id: 'EXMP3', nome: 'EXMP3', detalhe: '', ate: '2026-01-06', niveis: [1, 1.3] }], indices: [{ id: 'cdi', nome: 'CDI', detalhe: '', ate: '2026-01-06', niveis: [1, 1.13] }] } }))
+  await page.goto('/')
+  await importarExtrato(page)
+  await page.getByRole('link', { name: 'Ativos', exact: true }).click()
+  await page.getByRole('link', { name: 'Comparativo' }).click()
+  await page.getByLabel('Se eu tivesse colocado').fill('2.000')
+  await expect(page.getByRole('row', { name: /^EXMP3/ })).toContainText(/R\$\s2\.600,00\+30,00%\+R\$\s340,00/)
+  await page.reload()
+  await expect(page.getByLabel('Se eu tivesse colocado')).toHaveValue('2.000')
+})

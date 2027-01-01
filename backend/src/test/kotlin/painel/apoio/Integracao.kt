@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.util.ReflectionTestUtils
 import org.springframework.test.context.ActiveProfiles
 import painel.features.ativos.service.AtivosService
 import painel.features.focus.service.FocusService
@@ -45,6 +46,7 @@ abstract class Integracao {
     @Autowired lateinit var banco: BancoFalso
     @Autowired private lateinit var ativos: AtivosService
     @Autowired private lateinit var relogio: Clock
+    @Autowired private lateinit var fontes: Fontes
     @LocalServerPort var porta = 0
 
     @BeforeEach
@@ -54,6 +56,8 @@ abstract class Integracao {
         db.sql("TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, seeds_aplicadas, atualizacoes_do_claude, atualizacoes_automaticas, proventos_do_banco, renda_fixa, renda_fixa_valores, renda_fixa_lancamentos, renda_fixa_conferidos, taxas_dos_cofrinhos, contas_do_banco, lancamentos_do_banco, categorias_escolhidas, limites_de_gasto, investimentos_desligados, negocios_da_corretora, posicoes_na_corretora, cache_externo RESTART IDENTITY CASCADE").update()
         internet.recomecar()
         banco.recomecar()
+        // Uma fonte derrubada em um teste ficaria de castigo no próximo.
+        (ReflectionTestUtils.getField(fontes, "falhouEm") as MutableMap<*, *>).clear()
     }
 
     fun chamar(metodo: String, caminho: String, corpo: Any? = null): Resposta {
