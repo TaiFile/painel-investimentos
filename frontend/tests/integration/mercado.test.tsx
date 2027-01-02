@@ -9,14 +9,14 @@ import { limpo, painel } from '../apoio/exemplos.ts'
 
 const A = 'http://localhost:3000/api'
 const indice = (i: Partial<Indice>): Indice => ({
-  id: 'x', nome: 'X', detalhe: '', unidade: 'reais', grupo: 'mercado', atual: 10, data: '2026-01-06', antigo: false, desde: null, variacaoPct: 5, valores: [0, 2, 5], ...i,
+  id: 'x', nome: 'X', detalhe: 'Explicação.', unidade: 'reais', medida: 'em reais', grupo: 'mercado', atual: 10, data: '2026-01-06', antigo: false, desde: null, variacaoPct: 5, ultimaPct: 0.5, taxas: null, valores: [0, 2, 5], ...i,
 })
 const indices = (periodo = '1a'): Indices => ({
   periodo: periodo as Indices['periodo'], datas: ['2025-01-06', '2025-07-06', '2026-01-06'], falhas: ['Dólar'],
   indices: [
-    indice({ id: 'selic', nome: 'Selic', unidade: 'pct', atual: 13.75, variacaoPct: 13, valores: [0, 6, 13] }),
-    indice({ id: 'ipca', nome: 'IPCA', unidade: 'pct', atual: 4.5, variacaoPct: 4, valores: [0, 4, null] }),
-    indice({ id: 'ibovespa', nome: 'Ibovespa', unidade: 'pontos', atual: 150000.4, variacaoPct: -3 }),
+    indice({ id: 'selic', nome: 'Selic', unidade: 'pct', atual: 13.75, medida: 'ao ano', ultimaPct: null, taxas: [15, 14, 13.75], variacaoPct: 13, valores: [0, 6, 13] }),
+    indice({ id: 'ipca', nome: 'IPCA', unidade: 'pct', atual: 4.5, medida: 'em 12 meses', ultimaPct: 0.36, taxas: [0.2, 0.3, 0.36], data: '2025-11-30', ...(periodo === '1m' ? { variacaoPct: null, valores: [0, null, null] } : { variacaoPct: 4, valores: [0, 4, null] }) }),
+    indice({ id: 'ibovespa', nome: 'Ibovespa', unidade: 'pontos', atual: 150000.4, medida: 'pontos', variacaoPct: -3 }),
     indice({ id: 'FICT11', nome: 'FICT11', grupo: 'carteira', desde: periodo === '10a' ? '2021-05-01' : null }),
   ],
 })
@@ -26,6 +26,8 @@ const servidor = setupServer(
   http.get(`${A}/painel`, () => HttpResponse.json(painel({ data: null, datas: [], posicoes: [], historico: [], resumo: null }))),
   http.get(`${A}/operacoes`, () => HttpResponse.json([])),
   http.get(`${A}/proventos`, () => HttpResponse.json([])),
+  http.get(`${A}/rentabilidade`, () => HttpResponse.json({ rentabilidade: null, semPreco: [] })),
+  http.get(`${A}/atualizacoes`, () => HttpResponse.json({ precos: null, rendimentos: null, tesouro: null, rendimentosLigados: false, claude: null })),
   http.get(`${A}/taxas`, () => HttpResponse.json({ selic: 13.75, cdi: 13.65, ipca12m: 4.5 })),
   http.get(`${A}/focus`, () => HttpResponse.json(focus)),
   http.get(`${A}/indices`, ({ request }) => HttpResponse.json(indices(new URL(request.url).searchParams.get('periodo')!))),
@@ -126,18 +128,32 @@ test('renda fixa: sem as taxas do dia, pede o CDI em vez de inventar', async () 
 
 test('índices: liga, desliga e muda o período', async () => {
   const u = await abrir('#/ferramentas/indices')
-  const ibov = await screen.findByRole('button', { name: /Ibovespa/ })
-  expect(ibov).toHaveTextContent('150.000 pontos')
+  const ibov = await screen.findByRole('button', { name: 'Comparar Ibovespa no gráfico' })
+  const cartao = (nome: string) => limpo(screen.getByRole('heading', { name: nome }).closest('li')!.textContent)
+  expect(cartao('Ibovespa')).toContain('150.000pontos−3,0% em 1 ano+0,5% em 06/01')
+  expect(cartao('Selic')).toContain('13,75%ao ano+13,0% em 1 anoacumulado')
+  expect(cartao('IPCA')).toContain('4,5%em 12 meses+4,0% em 1 ano+0,36% em novembro')
   expect(screen.getByText('Não consegui buscar: Dólar. Tente de novo em alguns minutos.')).toBeInTheDocument()
   const lido = () => document.querySelector('.leitura-series')!.textContent
   // O IPCA ainda não tem o último mês: vale o número mais recente.
   expect(lido()).toBe('Selic +13,0%IPCA +4,0%Ibovespa +5,0%')
   await u.click(ibov)
   expect(lido()).not.toContain('Ibovespa')
-  await u.click(screen.getByRole('button', { name: /FICT11/ }))
+  await u.click(screen.getByRole('button', { name: 'Comparar FICT11 no gráfico' }))
   expect(lido()).toContain('FICT11')
   await u.click(screen.getByRole('button', { name: '10 anos' }))
   expect(await screen.findByText(/FICT11 não entra no gráfico: os dados começam em 05\/2021/)).toBeInTheDocument()
+})
+
+test('índices: o "?" explica, e o que não saiu no período não vira zero', async () => {
+  const u = await abrir('#/ferramentas/indices')
+  const ajuda = (await screen.findByLabelText('O que é Selic?')).closest('details')!
+  await u.click(screen.getByLabelText('O que é Selic?'))
+  expect(ajuda.open).toBe(true)
+  await u.click(screen.getByRole('button', { name: '1 mês' }))
+  expect(ajuda.open).toBe(false)
+  expect(await screen.findByText('Nada divulgado em 1 mês')).toBeInTheDocument()
+  expect(screen.getByText(/IPCA não entra no gráfico: nada foi divulgado/)).toBeInTheDocument()
 })
 
 test('índices: erro na API oferece tentar de novo', async () => {
@@ -145,7 +161,7 @@ test('índices: erro na API oferece tentar de novo', async () => {
   const u = await abrir('#/ferramentas/indices')
   expect(await screen.findByRole('alert')).toHaveTextContent('Algo falhou.')
   await u.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-  expect(await screen.findByRole('button', { name: /Selic/ })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Comparar Selic no gráfico' })).toBeInTheDocument()
 })
 
 /** Fecha a página e abre de novo, como recarregar. */
@@ -155,7 +171,7 @@ test('as calculadoras lembram o que foi digitado, e dá para voltar ao exemplo',
   let u = await abrir('#/ferramentas/longo-prazo')
   await trocar(u, screen.getByLabelText(/^Aporte por mês/), '750')
   await u.click(screen.getByLabelText('Aumentar o aporte pela inflação todo ano'))
-  await u.click(screen.getByRole('link', { name: 'Renda fixa' }))
+  await u.click(within(screen.getByRole('main')).getByRole('link', { name: 'Renda fixa' }))
   const nome = within(await screen.findByRole('group', { name: 'CDB' })).getByLabelText('Nome')
   await trocar(u, nome, 'CDB do banco')
   await u.click(screen.getByRole('button', { name: 'Tirar Tesouro IPCA+' }))
@@ -177,10 +193,10 @@ test('as calculadoras lembram o que foi digitado, e dá para voltar ao exemplo',
 
 test('índices lembram o período e o que foi escolhido', async () => {
   const u = await abrir('#/ferramentas/indices')
-  await u.click(await screen.findByRole('button', { name: /Ibovespa/ }))
+  await u.click(await screen.findByRole('button', { name: 'Comparar Ibovespa no gráfico' }))
   await u.click(screen.getByRole('button', { name: '5 anos' }))
   await reabrir('#/ferramentas/indices')
-  expect(await screen.findByRole('button', { name: /Ibovespa/ })).toHaveAttribute('aria-pressed', 'false')
+  expect(await screen.findByRole('button', { name: 'Comparar Ibovespa no gráfico' })).toHaveAttribute('aria-pressed', 'false')
   expect(screen.getByRole('button', { name: '5 anos' })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -246,4 +262,36 @@ test('renda fixa: com um investimento só, não compara com ninguém', async () 
   expect(screen.queryByRole('button', { name: 'Diferença' })).not.toBeInTheDocument()
   expect(screen.getByText('Confira se tem a garantia do FGC e quem é o emissor.')).toBeInTheDocument()
   expect(screen.queryByText('rende mais')).not.toBeInTheDocument()
+})
+
+const comparavel = (id: string, nome: string, niveis: (number | null)[], ate = '2026-01-06') => ({ id, nome, detalhe: '', ate, niveis })
+const comparativo = { datas: ['2025-01-06', '2025-07-06', '2026-01-06'], semDados: ['CDB X'],
+  investimentos: [comparavel('EXMP3', 'EXMP3', [1, 1.1, 1.3]), comparavel('cofrinho:c:Viagem', 'Cofrinho Viagem', [null, 1, 1.05])],
+  indices: [comparavel('cdi', 'CDI', [1, 1.06, 1.13]), comparavel('ipca', 'IPCA', [1, 1.04, null], '2025-11-30'), comparavel('ouro', 'Ouro', [1, 1, 2])] }
+
+test('comparativo: simula o mesmo dinheiro, muda a taxa do CDI e a escolha', async () => {
+  const pedidos: (string | null)[] = []
+  servidor.use(http.get(`${A}/comparativo`, ({ request }) => { pedidos.push(new URL(request.url).searchParams.get('desde')); return HttpResponse.json(comparativo) }))
+  const u = await abrir('#/comparativo')
+  const tabela = async () => limpo((await screen.findByRole('table', { name: 'Quanto cada um teria virado' })).querySelector('tbody')!.textContent)
+  // Com o cofrinho, todos começam quando ele começou.
+  expect(await tabela()).toContain('EXMP3R$ 1.181,82+18,18%+R$ 115,78')
+  expect(screen.getByText(/Cofrinho Viagem só tem dados desde 06\/07\/2025/)).toBeInTheDocument()
+  expect(screen.getByText('Sem dados para comparar: CDB X.')).toBeInTheDocument()
+
+  await u.click(screen.getByRole('button', { name: 'Cofrinho Viagem' }))
+  expect(await tabela()).toBe('EXMP3R$ 1.300,00+30,00%+R$ 170,00CDIR$ 1.130,00+13,00%–IPCAaté 30/11/2025R$ 1.040,00+4,00%−R$ 90,00')
+  await trocar(u, screen.getByLabelText(/^CDI rendendo/), '120')
+  await trocar(u, screen.getByLabelText(/^Se eu tivesse colocado/), '2.000')
+  expect(await tabela()).toContain('120% do CDIR$ 2.315,')
+  await u.selectOptions(screen.getByLabelText('Comparar com'), 'ipca')
+  expect(screen.getByRole('columnheader', { name: 'Contra IPCA' })).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: '6 meses' }))
+  await waitFor(() => expect(pedidos).toHaveLength(2))
+
+  // Lembra do que foi escolhido.
+  await reabrir('#/comparativo')
+  expect(await screen.findByRole('button', { name: 'Cofrinho Viagem' })).toHaveAttribute('aria-pressed', 'false')
+  await trocar(u, screen.getByLabelText(/^Se eu tivesse colocado/), '')
+  expect(screen.getByRole('alert')).toHaveTextContent('Informe quanto dinheiro comparar')
 })

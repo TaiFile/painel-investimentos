@@ -8,9 +8,9 @@ import painel.common.Classe
 import painel.common.paraCentavos
 import painel.common.paraReais
 import painel.common.semZeros
-import painel.features.ativos.classificar
-import painel.features.importacaob3.DeOperacao
-import painel.features.importacaob3.interpretar
+import painel.features.ativos.service.classificar
+import painel.features.importacaob3.dto.DeOperacao
+import painel.features.importacaob3.service.interpretar
 import painel.mcp.incluirPainel
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.assertEquals

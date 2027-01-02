@@ -10,11 +10,14 @@ test('o que o Claude grava pelo MCP aparece na página, e o segundo dia abre o g
   await page.goto('/')
   await importarExtrato(page)
   await expect(page.getByText('Ainda não há preços gravados')).toBeVisible()
+  await expect(page.getByText('Os preços ainda não foram atualizados')).toBeVisible()
 
   await mcp('registrar_fechamento', fechamento('2026-01-19', [36, 35], [95, 95]))
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))) // a pessoa volta para a aba
   await expect(page.locator('.total')).toHaveText('R$ 1.110,00') // 15 × 36 + 6 × 95
   await expect(page.getByText('Resumo de 2026-01-19.')).toBeVisible()
+  await page.getByLabel('O que é atualizado sozinho?').click()
+  await expect(page.getByText(/Claude: hoje às .* \(preços do dia\)/)).toBeVisible()
   await expect(page.getByText('+R$ 15,00 (+1,37%)')).toBeVisible()
   await expect(page.getByRole('img', { name: /Valor da carteira/ })).toHaveCount(0)
 

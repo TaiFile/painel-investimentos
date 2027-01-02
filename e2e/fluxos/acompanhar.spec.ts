@@ -18,7 +18,7 @@ test('a visão geral soma o ganho e aponta quem ajudou', async ({ page }) => {
 
 test('esconder valores vale em todas as páginas e continua após recarregar', async ({ page }) => {
   await page.getByRole('button', { name: 'Esconder valores' }).click()
-  for (const pagina of ['Visão geral', 'Ativos', 'Movimentações']) {
+  for (const pagina of ['Ativos', 'Visão geral', 'Movimentações']) {
     await page.getByRole('link', { name: pagina }).click()
     await expect(page.getByRole('heading', { level: 1, name: pagina })).toBeVisible()
     await expect(page.getByRole('main')).toContainText('R$ ••••')
@@ -28,9 +28,9 @@ test('esconder valores vale em todas as páginas e continua após recarregar', a
   await expect(page.getByRole('button', { name: 'Mostrar valores' })).toBeVisible()
 })
 
-test('no celular, todas as páginas abrem pelo menu e nada passa da largura', async ({ page }) => {
+test('no celular, todas as páginas abrem e nada passa da largura', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 })
-  for (const pagina of ['Visão geral', 'Ativos', 'Movimentações']) {
+  for (const pagina of ['Ativos', 'Gastos', 'Visão geral', 'Movimentações']) {
     await page.getByRole('link', { name: pagina }).click()
     await expect(page.getByRole('heading', { level: 1, name: pagina })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth), pagina).toBeLessThanOrEqual(375)

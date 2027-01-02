@@ -6,7 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.io.ClassPathResource
 import painel.apoio.Integracao
-import painel.features.importacaob3.ImportacaoB3Service
+import painel.features.importacaob3.service.ImportacaoB3Service
 import java.net.Socket
 import java.util.concurrent.CompletableFuture
 import kotlin.test.assertContains
@@ -25,7 +25,7 @@ class ApiTest : Integracao() {
         val r = chamar("POST", "/operacoes", compra)
         assertEquals(201, r.status)
         val id = r.corpo.path("id").asInt()
-        assertEquals("""[{"id":$id,"data":"2026-01-05","ticker":"TEST3","tipo":"compra","quantidade":10.0,"valor":100.0}]""", ler("/operacoes").toString())
+        assertEquals("""[{"id":$id,"data":"2026-01-05","ticker":"TEST3","tipo":"compra","quantidade":10.0,"valor":100.0,"daCorretora":false}]""", ler("/operacoes").toString())
         assertEquals(204, chamar("DELETE", "/operacoes/$id").status)
         assertEquals(0, ler("/operacoes").size())
     }

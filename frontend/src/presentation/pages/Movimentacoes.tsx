@@ -16,7 +16,8 @@ export function Movimentacoes({ operacoes, proventos, posicoes, acoes }: Props) 
   const [novoRendimento, setNovoRendimento] = useState(false)
   const lista = juntarLancamentos(operacoes, proventos)
     .filter(l => filtro === 'tudo' || (l.origem === 'provento' ? filtro === 'provento' : l.item.tipo === filtro))
-  return (
+  return <>
+    <a className="voltar" href="#/">Voltar à visão geral</a>
     <section className="cartao">
       <div className="controles">
         <Abas<Filtro> rotulo="Mostrar" valor={filtro} aoMudar={setFiltro} opcoes={[{ nome: 'Tudo', valor: 'tudo' }, { nome: 'Compras', valor: 'compra' }, { nome: 'Vendas', valor: 'venda' }, { nome: 'Rendimentos', valor: 'provento' }]} />
@@ -26,5 +27,5 @@ export function Movimentacoes({ operacoes, proventos, posicoes, acoes }: Props) 
       <ListaLancamentos lancamentos={lista} acoes={acoes} />
       {novoRendimento && <NovoRendimento tickers={posicoes.map(p => p.ticker).sort()} registrar={acoes.registrarProvento} aoFechar={() => setNovoRendimento(false)} />}
     </section>
-  )
+  </>
 }

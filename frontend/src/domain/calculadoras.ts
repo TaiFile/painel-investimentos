@@ -1,3 +1,4 @@
+import type { LinhaDoComparativo } from './modelos.ts'
 // Contas das calculadoras. Taxas entram em % ao ano, como a pessoa digita.
 
 /** Juros compostos com aporte no fim de cada mês. */
@@ -93,3 +94,29 @@ export type Resultado<T extends RendaFixa = RendaFixa> = T & ReturnType<typeof r
 /** Do maior valor líquido para o menor. */
 export const compararRendaFixa = <T extends RendaFixa>(lista: T[], c: Cenario): Resultado<T>[] =>
   lista.map(i => ({ ...i, ...renderRendaFixa(i, c) })).sort((a, b) => b.liquido - a.liquido)
+
+/** [iso] alguns meses antes. 31/12 menos um mês é 30/11. */
+export function mesesAntes(iso: string, meses: number) {
+  const [a, m, d] = iso.split('-').map(Number)
+  const ultimoDia = new Date(Date.UTC(a, m - meses, 0)).getUTCDate()
+  return new Date(Date.UTC(a, m - 1 - meses, Math.min(d, ultimoDia))).toISOString().slice(0, 10)
+}
+
+/** Quem rende outra parte do índice, como 120% do CDI: o mesmo percentual em cada dia. */
+export const comPercentual = (niveis: (number | null)[], pct: number) => niveis.map(n => (n === null ? null : n ** (pct / 100)))
+
+/**
+ * Quanto [valor] teria virado em cada opção, todas começando no mesmo dia: o primeiro em que todas têm dados.
+ * `seguraram`: quem fez a conta começar depois da primeira data. `semDado`: quem não teve nada divulgado no período.
+ */
+export function compararDesde(datas: string[], opcoes: LinhaDoComparativo[], valor: number) {
+  const inicios = opcoes.map(o => o.niveis.findIndex(n => n !== null))
+  const k = Math.max(0, ...inicios)
+  const divulgou = (o: LinhaDoComparativo) => o.ate > datas[k] && o.niveis[k] !== null
+  const linhas = k >= datas.length - 1 ? [] : opcoes.filter(divulgou).map(o => {
+    const reais = o.niveis.slice(k).map(n => (n === null ? null : (valor * n) / o.niveis[k]!))
+    const final = reais.findLast(n => n !== null)!
+    return { id: o.id, nome: o.nome, ate: o.ate, reais, final, ganho: final - valor, pct: (final / valor - 1) * 100 }
+  }).sort((a, b) => b.final - a.final)
+  return { datas: datas.slice(k), linhas, seguraram: k === 0 ? [] : opcoes.filter((_, i) => inicios[i] === k).map(o => o.nome), semDado: opcoes.filter(o => !divulgou(o)).map(o => o.nome) }
+}

@@ -28,7 +28,7 @@ services:
   backend:
     build: { context: ./backend, target: producao }
     init: true
-    environment: { <<: *banco, HOST: 0.0.0.0 }
+    environment: { <<: *banco, HOST: 0.0.0.0, PAINEL_ATUALIZARAOLIGAR: "false" }
     depends_on:
       banco: { condition: service_healthy }
     healthcheck:

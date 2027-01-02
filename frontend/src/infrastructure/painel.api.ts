@@ -1,6 +1,6 @@
 // Único arquivo que conhece os endereços do back.
 import type {
-  Comparacao, DetalheAtivo, Focus, Indices, MeuDia, Noticias, NovaOperacao, NovoProvento, Operacao, Painel, PeriodoIndices, Provento, ResultadoImportacao, Taxas,
+  Atualizacoes, Comparacao, Comparativo, CorrecaoDoCofrinho, DetalheAtivo, Diferenca, Evolucao, Focus, Gastos, Indices, Investimento, MeuDia, Noticias, NovaOperacao, NovoProvento, Operacao, Painel, PeriodoEvolucao, PeriodoIndices, PrecosDoAtivo, Provento, RendaFixa, RespostaGanhos, RespostaRentabilidade, ResultadoImportacao, Taxas,
 } from '../domain/modelos.ts'
 import { pedir } from './http.ts'
 
@@ -18,7 +18,22 @@ export const painelApi = {
   excluirProvento: (id: number) => pedir<void>(`/proventos/${id}`, { method: 'DELETE' }),
   ativo: (ticker: string) => pedir<DetalheAtivo>(`/ativos/${encodeURIComponent(ticker)}`),
   comparacao: (data: string) => pedir<{ comparacao: Comparacao | null }>(`/comparacao?data=${data}`),
+  evolucao: (periodo: PeriodoEvolucao, ticker = '', comparar = '') =>
+    pedir<Evolucao>(`/evolucao?${new URLSearchParams({ periodo, ...(ticker && { ticker }), ...(comparar && { comparar }) })}`),
+  comparativo: (desde: string) => pedir<Comparativo>(`/comparativo?desde=${desde}`),
+  rendaFixa: () => pedir<RendaFixa>('/renda-fixa'),
+  corrigirCofrinho: (c: CorrecaoDoCofrinho) => pedir<void>('/renda-fixa/conferidos', enviar(c)),
+  diferencas: () => pedir<Diferenca[]>('/corretora/diferencas'),
+  rentabilidade: () => pedir<RespostaRentabilidade>('/rentabilidade'),
+  investimentos: () => pedir<Investimento[]>('/investimentos'),
+  escolherInvestimento: (id: string, ligado: boolean) => pedir<void>('/investimentos/escolhas', enviar({ id, ligado })),
+  gastos: (mes: string) => pedir<Gastos>(`/gastos${mes && `?mes=${mes}`}`),
+  escolherCategoria: (lancamento: string, categoria: string) => pedir<void>('/gastos/categorias', enviar({ lancamento, categoria })),
+  limitarGasto: (categoria: string, valor: number | null) => pedir<void>('/gastos/limites', enviar({ categoria, valor })),
+  ganhos: (ticker = '') => pedir<RespostaGanhos>(`/ganhos${ticker && `?ticker=${encodeURIComponent(ticker)}`}`),
+  precos: (ticker: string, periodo: PeriodoEvolucao) => pedir<{ precos: PrecosDoAtivo | null }>(`/ativos/${encodeURIComponent(ticker)}/precos?periodo=${periodo}`),
   meuDia: () => pedir<MeuDia>('/meu-dia'),
+  atualizacoes: () => pedir<Atualizacoes>('/atualizacoes'),
   indices: (periodo: PeriodoIndices) => pedir<Indices>(`/indices?periodo=${periodo}`),
   taxas: () => pedir<Taxas>('/taxas'),
   focus: () => pedir<Focus | null>('/focus'),

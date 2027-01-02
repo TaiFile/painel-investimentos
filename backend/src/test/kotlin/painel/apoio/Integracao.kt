@@ -11,11 +11,12 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.util.ReflectionTestUtils
 import org.springframework.test.context.ActiveProfiles
-import painel.features.ativos.AtivosService
-import painel.features.focus.FocusService
-import painel.features.indices.IndicesService
-import painel.features.noticias.NoticiasService
+import painel.features.ativos.service.AtivosService
+import painel.features.focus.service.FocusService
+import painel.features.indices.service.IndicesService
+import painel.features.noticias.service.NoticiasService
 import painel.infrastructure.Fontes
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -28,7 +29,10 @@ import java.time.Clock
 data class Resposta(val status: Int, val corpo: JsonNode)
 
 @TestConfiguration
-class SemInternet { @Bean @Primary fun internetFalsa() = InternetFalsa() }
+class SemInternet {
+    @Bean @Primary fun internetFalsa() = InternetFalsa()
+    @Bean @Primary fun bancoFalso() = BancoFalso()
+}
 
 /** A API inteira, com Postgres de verdade e sem internet. O banco começa vazio em cada teste. */
 @Tag("integracao")
@@ -39,16 +43,21 @@ abstract class Integracao {
     @Autowired lateinit var db: JdbcClient
     @Autowired lateinit var json: JsonMapper
     @Autowired lateinit var internet: InternetFalsa
+    @Autowired lateinit var banco: BancoFalso
     @Autowired private lateinit var ativos: AtivosService
     @Autowired private lateinit var relogio: Clock
+    @Autowired private lateinit var fontes: Fontes
     @LocalServerPort var porta = 0
 
     @BeforeEach
     fun bancoLimpo(@Value("\${spring.datasource.url}") url: String) {
         // Trava: os testes apagam tudo. Só rodam no banco feito para isso.
         check(url.endsWith("/painel_teste")) { "Os testes só rodam no banco painel_teste." }
-        db.sql("TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, seeds_aplicadas, cache_externo RESTART IDENTITY CASCADE").update()
+        db.sql("TRUNCATE ativos, operacoes, proventos, fechamentos, cotacoes, seeds_aplicadas, atualizacoes_do_claude, atualizacoes_automaticas, proventos_do_banco, renda_fixa, renda_fixa_valores, renda_fixa_lancamentos, renda_fixa_conferidos, taxas_dos_cofrinhos, contas_do_banco, lancamentos_do_banco, categorias_escolhidas, limites_de_gasto, investimentos_desligados, negocios_da_corretora, posicoes_na_corretora, cache_externo RESTART IDENTITY CASCADE").update()
         internet.recomecar()
+        banco.recomecar()
+        // Uma fonte derrubada em um teste ficaria de castigo no próximo.
+        (ReflectionTestUtils.getField(fontes, "falhouEm") as MutableMap<*, *>).clear()
     }
 
     fun chamar(metodo: String, caminho: String, corpo: Any? = null): Resposta {

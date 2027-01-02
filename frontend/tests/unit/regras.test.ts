@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import type { PontoHistorico } from '../../src/domain/modelos.ts'
-import { concentracao, dividirPorClasse, extremos, filtrarPosicoes, juntarLancamentos, lerNumero, mesesDesde, proventosPorMes, recortar, rentabilidade } from '../../src/domain/regras.ts'
+import type { Movimento, PontoHistorico } from '../../src/domain/modelos.ts'
+import { concentracao, dividirPorClasse, extremos, filtrarPosicoes, juntarLancamentos, lerNumero, mediaQueSobra, procurarMovimentos, proventosPorMes, recortar, rentabilidade, rentabilidadeDesde, somarGanhos } from '../../src/domain/regras.ts'
 import { painel, posicao } from '../apoio/exemplos.ts'
 
 test.each([
@@ -45,7 +45,6 @@ test('extremos: os dois melhores e os dois piores, sem repetir', () => {
   expect(extremos(l).map(p => p.resultado)).toEqual([5, 3, -2, -9])
   expect(extremos(l.slice(0, 3)).map(p => p.resultado)).toEqual([5, 3, -9])
 })
-test.each([['2026-12-01', 1], ['2026-11-30', 2], ['2025-12-31', 13], ['2027-01-01', 1]])('meses desde %s até dezembro: %i', (d, n) => { expect(mesesDesde(d, '2026-12-29')).toBe(n) })
 
 test('proventos por mês cobre 12 meses e atravessa o ano', () => {
   const p = (data: string, valor: number) => ({ id: 1, ticker: 'A', tipo: 'Rendimento', data, valor })
@@ -69,4 +68,45 @@ test('junta lançamentos do mais novo para o mais antigo', () => {
   const o = { id: 1, data: '2026-01-05', ticker: 'A', tipo: 'compra' as const, quantidade: 1, valor: 1 }
   const l = juntarLancamentos([o], [{ id: 1, data: '2026-01-15', ticker: 'A', tipo: 'Rendimento', valor: 1 }])
   expect(l.map(x => x.origem)).toEqual(['provento', 'operacao'])
+})
+
+test('média do que sobra ignora o primeiro mês e o atual', () => {
+  const mes = (sobrou: number) => ({ mes: '2026-01', entrou: 0, gastou: 0, guardou: 0, sobrou })
+  expect(mediaQueSobra([mes(900), mes(100), mes(-20), mes(900)])).toEqual({ valor: 40, meses: 2 })
+  expect(mediaQueSobra([mes(900), mes(100)])).toBeNull()
+})
+
+test('procurar lançamentos ignora acento e combina os filtros', () => {
+  const m = (id: string, descricao: string, tipo: Movimento['tipo'], categoria: string | null): Movimento => ({ id, descricao, tipo, categoria, data: '2026-01-01', valor: 1, cartao: false })
+  const lista = [m('1', 'Pão da Vila', 'gasto', 'Mercado'), m('2', 'Farmácia', 'gasto', 'Saúde'), m('3', 'Pix da Vila', 'entrada', null)]
+  const ids = (...a: [string, Movimento['tipo'] | 'tudo', string]) => procurarMovimentos(lista, ...a).map(x => x.id).join()
+  expect([ids('vila', 'tudo', ''), ids('pao', 'gasto', ''), ids('', 'tudo', 'Saúde'), ids('saude', 'tudo', ''), ids('vila', 'entrada', 'Mercado')]).toEqual(['1,3', '1', '2', '2', ''])
+})
+
+describe('somar ganhos da bolsa e da renda fixa', () => {
+  const dias = (n: number, valor: number) => Array.from({ length: n }, (_, i) => ({ data: `2026-01-${String(31 - n + 1 + i).padStart(2, '0')}`, valor }))
+  test('junta dias e meses, em ordem', () => {
+    const s = somarGanhos([
+      { vale: 100, dias: [{ data: '2026-01-05', valor: 1 }, { data: '2026-01-07', valor: 2 }], meses: [{ mes: '2026-01', valor: 3 }] },
+      { vale: 50, dias: [{ data: '2026-01-05', valor: 10 }, { data: '2026-01-06', valor: 20 }], meses: [{ mes: '2025-12', valor: 7 }, { mes: '2026-01', valor: 30 }] },
+    ], '2026-01-08')!
+    expect(s.dias).toEqual([{ quando: '2026-01-05', valor: 11 }, { quando: '2026-01-06', valor: 20 }, { quando: '2026-01-07', valor: 2 }])
+    expect([s.vale, s.dia.valor, s.mes, s.ano]).toEqual([150, 2, 33, 33])
+    expect(s.meses.map(m => m.quando)).toEqual(['2025-12', '2026-01'])
+  })
+  test('não mostra dias que só uma das fontes guardou', () => {
+    const s = somarGanhos([{ vale: 1, dias: dias(30, 1), meses: [] }, { vale: 1, dias: [{ data: '2025-12-01', valor: 5 }, { data: '2026-01-31', valor: 5 }], meses: [] }], '2026-01-31')!
+    expect([s.dias.length, s.dias[0].quando, s.dias.at(-1)!.valor]).toEqual([30, '2026-01-02', 6])
+  })
+  test('sem ganho nenhum', () => { expect(somarGanhos([{ vale: 1, dias: [], meses: [] }], '2026-01-31')).toBeNull() })
+})
+
+test('rentabilidade: cada período recomeça do zero', () => {
+  const r = { datas: ['2025-03-31', '2025-12-30', '2026-02-27', '2026-03-31'], carteira: [0, 10, 21, 33.1], cdi: [0, 0, 100, 100], ganho: [0, 5, 7, 20], vale: 9 }
+  const arredondar = (v: number[]) => v.map(n => Math.round(n * 100) / 100)
+  expect(rentabilidadeDesde(r, '12m').carteira[3]).toBeCloseTo(33.1)
+  const ano = rentabilidadeDesde(r, 'ano')
+  expect([ano.datas[0], arredondar(ano.carteira), arredondar(ano.cdi), ano.ganho]).toEqual(['2025-12-30', [0, 10, 21], [0, 100, 100], [0, 2, 15]])
+  // Um mês antes de 31 de março é o fim de fevereiro.
+  expect(rentabilidadeDesde(r, '1m').datas).toEqual(['2026-02-27', '2026-03-31'])
 })

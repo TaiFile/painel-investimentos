@@ -33,7 +33,7 @@ Tudo fica no Postgres, no volume `dados-do-banco`. A seed só entra em banco vaz
 
 A seed é escolhida pela variável `SEED` do `.env`. Para começar de novo com ela, apague o banco: `docker compose down -v` e depois `docker compose up -d`. **Isso apaga também o que foi registrado depois.**
 
-Você também pode atualizar a carteira pela página, em **Movimentações > Importar extrato da B3** (B3 > Extratos > Movimentação > Excel).
+Você também pode atualizar a carteira pela página, em **Visão geral > Movimentações > Importar extrato da B3** (B3 > Extratos > Movimentação > Excel).
 
 | Para | Comando |
 |---|---|
@@ -41,6 +41,21 @@ Você também pode atualizar a carteira pela página, em **Movimentações > Imp
 | Parar | `docker compose down` |
 | Ver logs | `docker compose logs -f backend` |
 | Fazer backup | `docker compose exec -T banco pg_dump -U painel -Fc painel > backup.dump` |
+
+## Atualização automática
+
+Com o painel ligado, tudo se atualiza sozinho: os preços de hora em hora, em dias úteis, das 10h30 às 18h30, e o banco e a corretora de 3 em 3 horas, todos os dias, das 7h às 22h. Ao ligar, ou quando o computador acorda, ele recupera o que faltou. O preço do Tesouro Direto e o CDI saem no dia útil seguinte.
+
+### Seus bancos
+
+Com o [Pluggy Passport](https://passport.pluggy.ai), gratuito para uso pessoal, o painel lê sozinho as compras, vendas e rendimentos das suas ações e fundos, o Tesouro, as contas que rendem, os cofrinhos e os gastos na conta e no cartão. Só leitura. O extrato fica gravado só no banco do painel, no seu computador.
+
+1. No Passport, conecte seus bancos. Use sempre a opção de Open Finance, em que o login é no app do próprio banco.
+2. Em **Acesso via API**, crie um time pessoal, selecione as conexões e clique em **Criar acesso**.
+3. Copie para o `.env`: o Client ID em `PLUGGY_CLIENT_ID`, o Client Secret em `PLUGGY_CLIENT_SECRET` e, em `PLUGGY_ITENS`, o itemId de cada banco (em **Conexões na API**), separados por vírgula.
+4. Rode o `painel.command`.
+
+As chaves dão acesso ao seu extrato: não as cole em conversas nem em outros arquivos. Para cortar o acesso, revogue no Passport ou no app do banco.
 
 ## Conectar ao Claude
 
@@ -52,65 +67,20 @@ Depois é só pedir: "registre o fechamento de hoje no meu painel" ou "comprei 2
 
 ## Arquitetura
 
-**Backend** (Kotlin, Spring Boot, Postgres): vertical slices. Cada pasta em `features/` tem tudo daquela funcionalidade.
+| Pasta | O que é |
+|---|---|
+| `backend/` | API e servidor MCP em Kotlin, com Spring Boot e Postgres. Uma pasta por funcionalidade em `features/`, com as camadas dentro |
+| `frontend/` | Página em React, com Vite, em camadas |
+| `e2e/`, `smoke/` | Testes no navegador e conferência do painel no ar |
+| `docs/` | Regras, contexto, testes e decisões |
 
-```
-backend/src/main/kotlin/painel/
-  features/
-    carteira/        painel, preço médio, histórico
-    operacoes/       compras e vendas
-    proventos/       rendimentos e dividendos
-    fechamentos/     preços e resumo do dia
-    comparacao/      o mesmo dinheiro no CDI e no Ibovespa
-    meudia/          resumo do dia e pontos de atenção
-    importacaob3/    leitura do extrato
-    detalheativo/    histórico de um ativo
-    indices/         Selic, IPCA, Ibovespa, IBrX 100, bitcoin, dólar, S&P 500 e os seus ativos
-    focus/           projeções de Selic e IPCA do Relatório Focus
-    noticias/        títulos sobre investimentos no Brasil, bitcoin e os seus ativos
-    seed/            carga inicial de um banco vazio
-    ativos/          cadastro usado pelas outras fatias
-  common/            validação, erros e HTTP
-  infrastructure/    transações, migrações e busca de dados na internet
-  mcp/               servidor MCP, usado pelo Claude
-  Painel.kt          início de tudo
-backend/src/main/resources/db/migration/   estrutura do banco (Flyway)
-backend/seeds/                             dados iniciais
-```
+A organização segue o template [WebProjectDemo](https://github.com/TaiFile/WebProjectDemo). Comece pelo [índice da documentação](./docs/README.md):
 
-Em cada fatia: `*Controller` expõe em HTTP, `*Service` tem a regra, `*Repository` fala com o banco e `*Ferramentas` expõe ao Claude. As fatias pequenas ficam num arquivo só.
+- [Onde fica cada coisa, regras de negócio e fontes de dados](./docs/CONTEXTO.md)
+- [Regras de arquitetura, segurança e git](./docs/REGRAS_GERAIS.md)
+- [Guia para agentes de IA](./docs/IA.md), que o Claude Code carrega sozinho pelo `CLAUDE.md`
 
-O banco criado pela versão antiga, em TypeScript, é reconhecido e continua igual. A tabela `metas` ficou nele sem uso.
-
-**Frontend** (React, Vite): camadas por responsabilidade.
-
-```
-frontend/src/
-  domain/            modelos e cálculos, sem React e sem rede
-  application/       hooks que coordenam a tela
-  infrastructure/    chamadas à API e preferências
-  presentation/      layout, páginas, componentes, formatação e estilo
-```
-
-Para trocar o visual por outro template, refaça só `presentation/`. As cores ficam no topo de `estilo.css`.
-
-## Dados da internet
-
-| O quê | Fonte | Atualiza a cada |
-|---|---|---|
-| Selic, CDI e IPCA | Banco Central (SGS) | 3 a 6 horas; Selic e CDI também toda vez que o backend liga |
-| Projeções de Selic e IPCA | Relatório Focus, pela API de Expectativas do Banco Central | toda vez que o backend liga e a cada 6 horas |
-| Ibovespa, IBrX 100 (pelo BRAX11), dólar, S&P 500 (pelo IVVB11) e seus ativos | Yahoo Finance, sem API oficial: pode mudar ou parar | 3 horas |
-| Bitcoin em reais | Mercado Bitcoin | 3 horas |
-| Notícias | RSS do InfoMoney, InvestNews e Livecoins | 20 minutos |
-
-A última resposta boa fica no Postgres. Se uma fonte cair, o painel mostra o que tem e avisa; o resto continua. Para trazer o gráfico dos seus ativos, o Yahoo recebe **só o código** deles, nunca quantidade nem valor.
-
-Na renda fixa, o CDI segue mês a mês o caminho da Selic projetado no Focus (`frontend/src/domain/projecao.ts`). Prós, contras e cenários saem de `analise-renda-fixa.ts` e `presentation/textos/renda-fixa.ts`.
-
-As regras de imposto da calculadora de renda fixa ficam em `frontend/src/domain/calculadoras.ts`, incluindo os 5% de LCI, LCA, CRI e CRA emitidas a partir de 2027 (Lei 15.588/2026).
-
-Os **pontos de atenção** da página de notícias são contas sobre os preços: 10% de variação em um mês, 20% abaixo da máxima de 12 meses ou 40% da carteira em um ativo. As regras ficam em `features/meudia/MeuDia.kt`. O painel não diz o que comprar ou vender.
+Para trazer o gráfico dos seus ativos, o Yahoo Finance recebe **só o código** deles, nunca quantidade nem valor.
 
 ## Segurança
 
@@ -127,7 +97,7 @@ Rodam no Docker, sem precisar de Java nem de Node, em um banco à parte que some
 | `./testar.sh smoke` | Se o seu painel no ar está de pé: página, backend, banco, contas, proteção e MCP. Só leitura |
 | `./testar.sh unit` | Contas e regras do back; cálculos e componentes do front |
 | `./testar.sh integracao` | API e MCP com Postgres real; telas do front com a API simulada |
-| `./testar.sh e2e` | Fluxos essenciais no navegador, com tudo ligado |
+| `./testar.sh e2e` | Todos os fluxos da tela no navegador, com o Playwright e tudo ligado |
 | `./testar.sh tudo` | unit, integracao e e2e |
 
 O `painel.command` já roda o smoke. Rode `tudo` antes de enviar para o git. Quando um e2e falha, o relatório fica em `e2e/resultado/relatorio/index.html`.

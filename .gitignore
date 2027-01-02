@@ -2,6 +2,8 @@ node_modules/
 dist/
 .DS_Store
 .env
+.claude/worktrees/
+.claude/settings.local.json
 
 # Seus dados financeiros. Nunca versionar.
 backend/seeds/*.local.json

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Operacao, Painel, Provento } from '../domain/modelos.ts'
 import { painelApi } from '../infrastructure/painel.api.ts'
 
+const DE_QUANTO_EM_QUANTO = 5 * 60_000
+
 interface Dados { painel: Painel; operacoes: Operacao[]; proventos: Provento[] }
 
 /** Carrega tudo que as páginas usam e recarrega depois de cada mudança. */
@@ -22,10 +24,11 @@ export function usePainel() {
     return () => { atual = false }
   }, [data, versao])
 
-  // Se o Claude gravou algo enquanto a aba estava em segundo plano, mostra ao voltar.
+  // O backend se atualiza sozinho. A tela acompanha: ao voltar para a aba e, com ela aberta, de tempos em tempos.
   useEffect(() => {
+    const relogio = setInterval(() => { if (!document.hidden) recarregar() }, DE_QUANTO_EM_QUANTO)
     window.addEventListener('focus', recarregar)
-    return () => window.removeEventListener('focus', recarregar)
+    return () => { clearInterval(relogio); window.removeEventListener('focus', recarregar) }
   }, [recarregar])
 
   const comRecarga = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A) => {
@@ -47,6 +50,8 @@ export function usePainel() {
       excluirOperacao: comRecarga(painelApi.excluirOperacao),
       registrarProvento: comRecarga(painelApi.registrarProvento),
       excluirProvento: comRecarga(painelApi.excluirProvento),
+      corrigirCofrinho: comRecarga(painelApi.corrigirCofrinho),
+      escolherInvestimento: comRecarga(painelApi.escolherInvestimento),
       importarB3: comRecarga(painelApi.importarB3),
     },
   }

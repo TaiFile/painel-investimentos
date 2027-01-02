@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      minor-e-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directories: [/frontend, /e2e]
+    schedule:
+      interval: weekly
+    groups:
+      minor-e-patch:
+        update-types: [minor, patch]
+    # A versão precisa ser a mesma da imagem em e2e/Dockerfile: atualize os dois à mão.
+    ignore:
+      - dependency-name: "@playwright/test"
+  - package-ecosystem: docker
+    directories: [/backend, /frontend, /e2e, /smoke]
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "playwright"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

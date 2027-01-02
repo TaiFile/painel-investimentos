@@ -1,7 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { dataCurta } from '../formatters/formato.ts'
+import { type ReactNode, useState } from 'react'
+import { dataCurta, mesAno } from '../formatters/formato.ts'
+import { useLargura } from './useLargura.ts'
 
-export interface Serie { nome: string; valores: number[]; tom: 'principal' | 'apoio' }
+/** `valores` pode acabar antes das datas, como num mês em andamento. */
+export interface Serie { nome: string; valores: number[]; tom: 'principal' | 'apoio' | 'indice' }
 interface Props {
   datas: string[]
   series: Serie[]
@@ -13,21 +15,17 @@ interface Props {
   /** Nome de cada ponto no eixo de baixo. Sem ele, usa o dia. */
   rotulo?: (i: number) => string
   passo?: string
+  /** Bolinhas sobre a linha principal, como as compras. */
+  marcos?: { i: number; tom: 'compra' | 'venda'; titulo: string }[]
 }
 const M = { cima: 10, baixo: 26 }
 
-export function GraficoLinha({ datas, series, altura = 250, eixo, ler, descricao, rotulo = i => dataCurta(datas[i]), passo: oQuePercorre = 'os dias' }: Props) {
+export function GraficoLinha({ datas, series, altura = 250, eixo, ler, descricao, rotulo = i => (datas[0].slice(0, 4) === datas.at(-1)!.slice(0, 4) ? dataCurta : mesAno)(datas[i]), passo: oQuePercorre = 'os dias', marcos = [] }: Props) {
   const [foco, setFoco] = useState<number | null>(null)
-  const [largura, setLargura] = useState(600)
-  const caixa = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const o = new ResizeObserver(([e]) => setLargura(e.contentRect.width))
-    o.observe(caixa.current!)
-    return () => o.disconnect()
-  }, [])
+  const { caixa, largura } = useLargura()
 
   const fim = datas.length - 1
-  const sel = Math.min(foco ?? fim, fim)
+  const sel = Math.min(foco ?? series[0].valores.length - 1, fim)
   const todos = series.flatMap(s => s.valores)
   const [a, b] = [Math.min(...todos), Math.max(...todos)]
   const folga = (b - a) * 0.12 || Math.abs(b) * 0.02 || 1
@@ -60,10 +58,11 @@ export function GraficoLinha({ datas, series, altura = 250, eixo, ler, descricao
             <text x={largura - dir + 8} y={y(n) + 4}>{eixo(n)}</text>
           </g>)}
           {series.filter(s => s.tom === 'principal').map(s =>
-            <path key={s.nome} className="area" d={`${linha(s.valores)}L${x(fim)},${chao}L${x(0)},${chao}Z`} />)}
+            <path key={s.nome} className="area" d={`${linha(s.valores)}L${x(s.valores.length - 1)},${chao}L${x(0)},${chao}Z`} />)}
           {doFundo.map(s => <path key={s.nome} className={`linha ${s.tom}`} d={linha(s.valores)} />)}
+          {marcos.map((m, k) => <circle key={k} className={`marco ${m.tom}`} cx={x(m.i)} cy={y(series[0].valores[m.i])} r="5"><title>{m.titulo}</title></circle>)}
           <line className="guia" x1={x(sel)} x2={x(sel)} y1={M.cima} y2={chao} />
-          {doFundo.map(s => <circle key={s.nome} className={`ponto ${s.tom}`} cx={x(sel)} cy={y(s.valores[sel])} r="4.5" />)}
+          {doFundo.filter(s => sel < s.valores.length).map(s => <circle key={s.nome} className={`ponto ${s.tom}`} cx={x(sel)} cy={y(s.valores[sel])} r="4.5" />)}
           <text x={6} y={altura - 6}>{rotulo(0)}</text>
           <text x={largura - dir - 6} y={altura - 6} textAnchor="end">{rotulo(fim)}</text>
         </svg>
